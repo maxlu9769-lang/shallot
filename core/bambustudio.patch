@@ -76,6 +76,61 @@ index d787af102..f6c74393f 100644
  
  # Perl bindings, currently only used for the unit / integration tests of libslic3r.
  # Also runs the unit / integration tests.
+diff --git a/cmake/modules/FindBoost.cmake b/cmake/modules/FindBoost.cmake
+new file mode 100644
+index 000000000..d01e16fb4
+--- /dev/null
++++ b/cmake/modules/FindBoost.cmake
+@@ -0,0 +1,49 @@
++# Minimal FindBoost for the iOS/Android cross build.
++#
++# The real FindBoost module searches the *host* only (and CMake >= 4 removed
++# the module path for the config packages). Our deps script installs Boost into
++# CMAKE_PREFIX_PATH, so point the classic variables there directly.
++set(Boost_FOUND TRUE)
++set(Boost_VERSION "1.84.0")
++set(Boost_VERSION_STRING "1.84.0")
++set(Boost_VERSION_MAJOR 1)
++set(Boost_VERSION_MINOR 84)
++
++set(_boost_prefix "")
++foreach(_p IN LISTS CMAKE_PREFIX_PATH)
++    if(EXISTS "${_p}/include/boost/version.hpp")
++        set(_boost_prefix "${_p}")
++        break()
++    endif()
++endforeach()
++if(NOT _boost_prefix AND DEFINED ENV{BOOST_ROOT})
++    set(_boost_prefix "$ENV{BOOST_ROOT}")
++endif()
++if(NOT _boost_prefix)
++    message(FATAL_ERROR "FindBoost: cannot locate Boost under CMAKE_PREFIX_PATH")
++endif()
++
++set(Boost_INCLUDE_DIR "${_boost_prefix}/include" CACHE PATH "" FORCE)
++set(Boost_INCLUDE_DIRS "${_boost_prefix}/include")
++set(Boost_LIBRARY_DIRS "${_boost_prefix}/lib")
++
++set(_boost_libs "")
++foreach(_comp ${Boost_FIND_COMPONENTS})
++    if(_comp STREQUAL "system" OR _comp STREQUAL "regex")
++        continue() # header-only since 1.69
++    endif()
++    set(_f "${_boost_prefix}/lib/libboost_${_comp}.a")
++    if(NOT EXISTS "${_f}")
++        message(FATAL_ERROR "FindBoost: missing ${_f}")
++    endif()
++    list(APPEND _boost_libs "${_f}")
++endforeach()
++set(Boost_LIBRARIES ${_boost_libs})
++message(STATUS "Boost ${Boost_VERSION} (iOS cross) at ${_boost_prefix}")
++
++# Some upstream subprojects (libnest2d) link Boost::boost directly.
++if(NOT TARGET Boost::boost)
++    add_library(Boost::boost INTERFACE IMPORTED)
++    set_target_properties(Boost::boost PROPERTIES
++        INTERFACE_INCLUDE_DIRECTORIES "${Boost_INCLUDE_DIR}")
++endif()
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
 index 64dbc1a57..24f22eedd 100644
 --- a/src/CMakeLists.txt
@@ -206,6 +261,45 @@ index dfdbf6798..dc305f0b5 100644
      )
  
  if(NOT WIN32)
+diff --git a/src/libslic3r/Fill/FillFloatingConcentric.cpp b/src/libslic3r/Fill/FillFloatingConcentric.cpp
+index d8f4e1145..a6e90d7e3 100644
+--- a/src/libslic3r/Fill/FillFloatingConcentric.cpp
++++ b/src/libslic3r/Fill/FillFloatingConcentric.cpp
+@@ -152,10 +152,11 @@ static ExtrusionPaths floating_thick_polyline_to_extrusion_paths(const FloatingT
+                     assert(width.size() == segments * 2);
+                 }
+ 
+-                // delete this line and insert new ones
++                // delete this line and insert new ones; `line` refers to an element of `lines`
++                const bool is_a_floating = line.is_a_floating, is_b_floating = line.is_b_floating;
+                 lines.erase(lines.begin() + i);
+                 for (size_t j = 0; j < segments; ++j) {
+-                    FloatingThickline new_line(pp[j], pp[j + 1],width[2 * j],width[2 * j+1], line.is_a_floating,line.is_b_floating);
++                    FloatingThickline new_line(pp[j], pp[j + 1],width[2 * j],width[2 * j+1], is_a_floating, is_b_floating);
+                     lines.insert(lines.begin() + i + j, new_line);
+                 }
+                 --i;
+@@ -233,6 +234,9 @@ double interpolate_width(const ZPath& path,
+         size_t next_z_idx = path[next_idx].z();
+         width_next = line.get_width_at(next_z_idx);
+     }
++    // At an end of the path only one side has a width; there is no point to interpolate from.
++    if (prev_idx < 0 || next_idx >= path.size())
++        return prev_idx < 0 ? width_next : width_prev;
+     Point prev(path[prev_idx].x(), path[prev_idx].y());
+     Point next(path[next_idx].x(), path[next_idx].y());
+     Point curr(path[idx].x(), path[idx].y());
+@@ -695,7 +699,9 @@ FloatingThickPolylines FillFloatingConcentric::resplit_order_loops(Point curr_po
+ 
+             EdgeGrid::Grid grid;
+             grid.set_bbox(bbox_line);
+-            grid.create({ polyline.points }, scaled<coord_t>(10.), !all_extrusions[idx]->is_closed);
++            // The grid only keeps pointers to the points, so they must outlive it.
++            const std::vector<Points> contours{ polyline.points };
++            grid.create(contours, scaled<coord_t>(10.), !all_extrusions[idx]->is_closed);
+             if (grid.has_intersecting_edges())
+                 is_self_intersect = true;
+         }
 diff --git a/src/libslic3r/LogSink.cpp b/src/libslic3r/LogSink.cpp
 index bbccb47e6..df17db867 100644
 --- a/src/libslic3r/LogSink.cpp
@@ -407,58 +501,3 @@ index 9626d8f1c..4591e3e2c 100644
  
          std::packaged_task<result_type()> task(std::move(f));
          std::future<result_type> res(task.get_future());
-diff --git a/cmake/modules/FindBoost.cmake b/cmake/modules/FindBoost.cmake
-new file mode 100644
-index 000000000..d01e16fb4
---- /dev/null
-+++ b/cmake/modules/FindBoost.cmake
-@@ -0,0 +1,49 @@
-+# Minimal FindBoost for the iOS/Android cross build.
-+#
-+# The real FindBoost module searches the *host* only (and CMake >= 4 removed
-+# the module path for the config packages). Our deps script installs Boost into
-+# CMAKE_PREFIX_PATH, so point the classic variables there directly.
-+set(Boost_FOUND TRUE)
-+set(Boost_VERSION "1.84.0")
-+set(Boost_VERSION_STRING "1.84.0")
-+set(Boost_VERSION_MAJOR 1)
-+set(Boost_VERSION_MINOR 84)
-+
-+set(_boost_prefix "")
-+foreach(_p IN LISTS CMAKE_PREFIX_PATH)
-+    if(EXISTS "${_p}/include/boost/version.hpp")
-+        set(_boost_prefix "${_p}")
-+        break()
-+    endif()
-+endforeach()
-+if(NOT _boost_prefix AND DEFINED ENV{BOOST_ROOT})
-+    set(_boost_prefix "$ENV{BOOST_ROOT}")
-+endif()
-+if(NOT _boost_prefix)
-+    message(FATAL_ERROR "FindBoost: cannot locate Boost under CMAKE_PREFIX_PATH")
-+endif()
-+
-+set(Boost_INCLUDE_DIR "${_boost_prefix}/include" CACHE PATH "" FORCE)
-+set(Boost_INCLUDE_DIRS "${_boost_prefix}/include")
-+set(Boost_LIBRARY_DIRS "${_boost_prefix}/lib")
-+
-+set(_boost_libs "")
-+foreach(_comp ${Boost_FIND_COMPONENTS})
-+    if(_comp STREQUAL "system" OR _comp STREQUAL "regex")
-+        continue() # header-only since 1.69
-+    endif()
-+    set(_f "${_boost_prefix}/lib/libboost_${_comp}.a")
-+    if(NOT EXISTS "${_f}")
-+        message(FATAL_ERROR "FindBoost: missing ${_f}")
-+    endif()
-+    list(APPEND _boost_libs "${_f}")
-+endforeach()
-+set(Boost_LIBRARIES ${_boost_libs})
-+message(STATUS "Boost ${Boost_VERSION} (iOS cross) at ${_boost_prefix}")
-+
-+# Some upstream subprojects (libnest2d) link Boost::boost directly.
-+if(NOT TARGET Boost::boost)
-+    add_library(Boost::boost INTERFACE IMPORTED)
-+    set_target_properties(Boost::boost PROPERTIES
-+        INTERFACE_INCLUDE_DIRECTORIES "${Boost_INCLUDE_DIR}")
-+endif()
