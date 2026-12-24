@@ -49,7 +49,7 @@ struct PathContent {
 
 /// GPU copy of a toolpath.
 final class PathBuffer {
-    struct Layer { var first: Int, outer: Int, extrusions: Int, count: Int, z: Float, seconds: Float }
+    struct Layer { var first: Int, extrusions: Int, count: Int, z: Float, seconds: Float }
     let segments: MTLBuffer
     let layers: [Layer]
     private let source: Toolpath
@@ -69,7 +69,7 @@ final class PathBuffer {
                                bits: UInt32(s.role) | UInt32(s.kind) << 5 | UInt32(s.filament & 31) << 7)
         }
         segments = buffer
-        layers = path.layers.map { Layer(first: Int($0.first), outer: Int($0.outer), extrusions: Int($0.extrusions), count: Int($0.count), z: $0.z, seconds: $0.seconds) }
+        layers = path.layers.map { Layer(first: Int($0.first), extrusions: Int($0.extrusions), count: Int($0.count), z: $0.z, seconds: $0.seconds) }
         source = path
         self.device = device
     }
@@ -304,16 +304,14 @@ final class SceneRenderer {
             guard count > 0 else { return }
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 24, instanceCount: count, baseInstance: first)
         }
-        // Inside lines of finished layers cannot be seen unless an outer kind is hidden.
-        let showsInside = path.hiddenRoles != 0
-        encoder.setVertexBytes(&info, length: MemoryLayout<PathInfo>.stride, index: 2)
-        for index in 0..<top {
-            let layer = layers[index]
-            draw(layer.first, showsInside || index >= top - 3 ? layer.extrusions : layer.outer)
-        }
         info.topLayer = 1
         encoder.setVertexBytes(&info, length: MemoryLayout<PathInfo>.stride, index: 2)
         draw(layers[top].first, path.showsTravel ? layers[top].count : layers[top].extrusions)
+        // All lines of every layer: sparse infill is open, one can look through it down to
+        // the bottom. From the top down, so that what is covered is rejected early.
+        info.topLayer = 0
+        encoder.setVertexBytes(&info, length: MemoryLayout<PathInfo>.stride, index: 2)
+        for layer in layers[..<top].reversed() { draw(layer.first, layer.extrusions) }
     }
 
     private func drawMask(_ scene: SceneContent, projection: Projection, size: CGSize, commands: MTLCommandBuffer) {

@@ -151,8 +151,7 @@ typedef struct bs_path_layer {
     float z;
     float seconds;
     uint32_t first;     /* index of the first segment */
-    uint32_t outer;     /* leading segments visible from outside */
-    uint32_t extrusions;/* extrusion segments (outer ones included) */
+    uint32_t extrusions;/* extrusion segments, first in the layer */
     uint32_t count;     /* all segments, travels last */
 } bs_path_layer;
 

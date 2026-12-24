@@ -14,20 +14,10 @@ using namespace Slic3r;
 
 namespace bs {
 
-/// Roles that can be seen on a finished print; the rest hides inside.
-static bool is_outer(ExtrusionRole role)
-{
-    switch (role) {
-    case erPerimeter: case erInternalInfill: case erSolidInfill: case erGapFill: case erFloatingVerticalShell: return false;
-    default: return true;
-    }
-}
-
 /// Converts the G-code processor's moves into compact, layer-sorted segments.
 static void extract_toolpath(const GCodeProcessorResult &result, SliceOutput &out)
 {
-    struct Pending { bs_path_segment segment; bool outer; };
-    std::vector<std::vector<Pending>> layers(1);
+    std::vector<std::vector<bs_path_segment>> layers(1);
     std::vector<float> heights(1, 0.f);
     std::vector<float> seconds(1, 0.f);
 
@@ -60,14 +50,13 @@ static void extract_toolpath(const GCodeProcessorResult &result, SliceOutput &ou
         base.role        = move.type == EMoveType::Extrude ? uint8_t(move.extrusion_role) : 0;
         base.kind        = move.type == EMoveType::Extrude ? 0 : move.type == EMoveType::Travel ? 1 : 2;
         base.filament    = move.extruder_id;
-        const bool outer = base.kind == 0 && is_outer(move.extrusion_role);
         auto add = [&](const Vec3f &from, const Vec3f &to) {
             if ((to - from).squaredNorm() < 1e-8f) return;
             bs_path_segment segment = base;
             segment.ax = from.x(); segment.ay = from.y(); segment.az = from.z();
             segment.bx = to.x();   segment.by = to.y();   segment.bz = to.z();
             segment.order = uint32_t(layers.back().size());
-            layers.back().push_back({segment, outer});
+            layers.back().push_back(segment);
         };
         Vec3f from = previous;
         if (move.is_arc_move_with_interpolation_points())
@@ -86,14 +75,12 @@ static void extract_toolpath(const GCodeProcessorResult &result, SliceOutput &ou
         info.z       = heights[i];
         info.seconds = seconds[i];
         info.first   = uint32_t(out.segments.size());
-        for (const Pending &p : layers[i]) if (p.outer) out.segments.push_back(p.segment);
-        info.outer = uint32_t(out.segments.size()) - info.first;
-        for (const Pending &p : layers[i]) if (!p.outer && p.segment.kind == 0) out.segments.push_back(p.segment);
+        for (const bs_path_segment &segment : layers[i]) if (segment.kind == 0) out.segments.push_back(segment);
         info.extrusions = uint32_t(out.segments.size()) - info.first;
-        for (const Pending &p : layers[i]) if (p.segment.kind != 0) out.segments.push_back(p.segment);
+        for (const bs_path_segment &segment : layers[i]) if (segment.kind != 0) out.segments.push_back(segment);
         info.count = uint32_t(out.segments.size()) - info.first;
         out.layers.push_back(info);
-        std::vector<Pending>().swap(layers[i]); // free as we go: this can be hundreds of MB
+        std::vector<bs_path_segment>().swap(layers[i]); // free as we go: this can be hundreds of MB
     }
     if (!has_layer) { out.layers.clear(); out.segments.clear(); }
 }
