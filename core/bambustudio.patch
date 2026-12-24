@@ -1,0 +1,464 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d787af102..f6c74393f 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -52,6 +52,7 @@ option(SLIC3R_ASAN              "Enable ASan on Clang and GCC" 0)
+ option(SLIC3R_ENABLE_OPENMESHCRAFT_BOOLEAN "Enable experimental OpenMeshCraft mesh boolean backend" 1)
+ option(SLIC3R_ALLOW_MCUT_BOOLEAN "Allow compiling mesh boolean with MCUT only (no OpenMeshCraft)" 0)
+ option(LINUX_CLI_COMPILE "Linux CLI build: skip prebuilt OpenMeshCraft lib (ABI mismatch vs server libstdc+), use MCUT/stub path" 0)
++option(BAMBU_IOS_CORE "iOS core build: libslic3r only, no GUI/OpenGL/CURL/OpenVDB" OFF)
+ if(LINUX_CLI_COMPILE)
+     # The prebuilt libOpenMeshCraft.a / libOpenMeshCraftBoolean.a in dep_linux_new were built
+     # against a newer libstdc++ ABI (std::__throw_bad_array_new_length, std::to_chars,
+@@ -531,6 +532,7 @@ if(SLIC3R_STATIC)
+     set(TBB_STATIC 1)
+ endif()
+ set(TBB_DEBUG 1)
++find_package(Threads REQUIRED)
+ find_package(TBB REQUIRED)
+ # include_directories(${TBB_INCLUDE_DIRS})
+ # add_definitions(${TBB_DEFINITIONS})
+@@ -541,6 +543,7 @@ find_package(TBB REQUIRED)
+ # The Intel TBB library will use the std::exception_ptr feature of C++11.
+ # add_definitions(-DTBB_USE_CAPTURED_EXCEPTION=0)
+ 
++if(NOT BAMBU_IOS_CORE)
+ find_package(OpenSSL REQUIRED)
+ if (APPLE)
+ find_package(CURL CONFIG REQUIRED)
+@@ -582,6 +585,8 @@ if (SLIC3R_STATIC AND NOT SLIC3R_STATIC_EXCLUDE_CURL)
+     endif()
+ endif()
+ 
++endif() # NOT BAMBU_IOS_CORE  (OpenSSL/CURL/libcurl)
++
+ ## OPTIONAL packages
+ 
+ # Find eigen3 or use bundled version
+@@ -612,6 +617,7 @@ endif ()
+ 
+ find_package(PNG REQUIRED)
+ 
++if(NOT BAMBU_IOS_CORE)
+ set(OpenGL_GL_PREFERENCE "LEGACY")
+ find_package(OpenGL REQUIRED)
+ 
+@@ -624,6 +630,7 @@ endif()
+ find_package(GLEW REQUIRED)
+ 
+ find_package(glfw3 REQUIRED)
++endif() # NOT BAMBU_IOS_CORE  (OpenGL/GLEW/GLFW)
+ 
+ # Find the Cereal serialization library
+ find_package(cereal REQUIRED)
+@@ -691,11 +698,13 @@ if(SLIC3R_STATIC)
+     set(USE_BLOSC TRUE)
+ endif ()
+ 
++if(NOT BAMBU_IOS_CORE)
+ find_package(OpenVDB 5.0 COMPONENTS openvdb)
++endif()
+ if(OpenVDB_FOUND)
+     slic3r_remap_configs(IlmBase::Half RelWithDebInfo Release)
+     slic3r_remap_configs(Blosc::blosc RelWithDebInfo Release)
+-else ()
++elseif (NOT BAMBU_IOS_CORE)
+     message(FATAL_ERROR "OpenVDB could not be found with the bundled find module. "
+                    "You can try to specify the find module location of your "
+                    "OpenVDB installation with the OPENVDB_FIND_MODULE_PATH cache variable.")
+@@ -878,7 +887,9 @@ endfunction()
+ add_subdirectory(src)
+ set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT BambuStudio_app_gui)
+ 
++if(NOT BAMBU_IOS_CORE)
+ add_dependencies(gettext_make_pot hintsToPot)
++endif()
+ 
+ # Perl bindings, currently only used for the unit / integration tests of libslic3r.
+ # Also runs the unit / integration tests.
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 64dbc1a57..24f22eedd 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -15,7 +15,9 @@ add_subdirectory(qhull)
+ add_subdirectory(Shiny)
+ add_subdirectory(semver)
+ add_subdirectory(libigl)
++if(NOT BAMBU_IOS_CORE)
+ add_subdirectory(hints)
++endif()
+ add_subdirectory(mcut)
+ 
+ set(SLIC3R_HAS_OPENMESHCRAFT_BOOLEAN FALSE CACHE INTERNAL "")
+@@ -43,6 +45,10 @@ find_package(libnoise REQUIRED)
+ 
+ add_subdirectory(libslic3r)
+ 
++if(BAMBU_IOS_CORE)
++    return()
++endif()
++
+ if (SLIC3R_GUI)
+     add_subdirectory(imgui)
+     add_subdirectory(imguizmo)
+diff --git a/src/clipper2/Clipper2Lib/include/clipper2/clipper.core.h b/src/clipper2/Clipper2Lib/include/clipper2/clipper.core.h
+index 6d00f8fa0..e99500acc 100644
+--- a/src/clipper2/Clipper2Lib/include/clipper2/clipper.core.h
++++ b/src/clipper2/Clipper2Lib/include/clipper2/clipper.core.h
+@@ -18,6 +18,7 @@
+ #include <algorithm>
+ #include <numeric>
+ #include <cmath>
++#include <iterator>
+ 
+ #ifdef USINGZ
+ namespace Clipper2Lib_Z {
+diff --git a/src/libslic3r/AABBTreeLines.hpp b/src/libslic3r/AABBTreeLines.hpp
+index aab730100..26fe336ba 100644
+--- a/src/libslic3r/AABBTreeLines.hpp
++++ b/src/libslic3r/AABBTreeLines.hpp
+@@ -30,7 +30,8 @@ template<typename ALineType, typename ATreeType, typename AVectorType> struct In
+     {
+         Vec<LineType::Dim, typename LineType::Scalar> nearest_point;
+         const LineType                               &line = lines[primitive_index];
+-        squared_distance = line_alg::distance_to_squared(line, origin.template cast<typename LineType::Scalar>(), &nearest_point);
++        Vec<LineType::Dim, typename LineType::Scalar> origin_cast = origin.template cast<typename LineType::Scalar>();
++        squared_distance = line_alg::distance_to_squared(line, origin_cast, &nearest_point);
+         return nearest_point.template cast<ScalarType>();
+     }
+ };
+diff --git a/src/libslic3r/CMakeLists.txt b/src/libslic3r/CMakeLists.txt
+index dfdbf6798..dc305f0b5 100644
+--- a/src/libslic3r/CMakeLists.txt
++++ b/src/libslic3r/CMakeLists.txt
+@@ -539,6 +539,12 @@ if (APPLE)
+         )
+ endif ()
+ 
++if(BAMBU_IOS_CORE)
++    # Drop sources that only exist for the GUI/assimp/OpenCV paths.
++    list(FILTER lisbslic3r_sources EXCLUDE REGEX
++        "Format/AssimpImport|TexturePainting|TextureToColor/|ObjColorUtils|Format/STEP|Format/svg|Shape/TextShape|SLA/Hollowing|OpenVDBUtils")
++endif()
++
+ add_library(libslic3r STATIC ${lisbslic3r_sources}
+     "${CMAKE_CURRENT_BINARY_DIR}/libslic3r_version.h"
+     "${CMAKE_CURRENT_BINARY_DIR}/BuildInfo.cpp"
+@@ -608,8 +614,10 @@ if(MSVC AND NOT DEFINED OpenCV_ARCH)
+     endif()
+     unset(_slic3r_gen_platform)
+ endif()
++if(NOT BAMBU_IOS_CORE)
+ find_package(OpenCV REQUIRED core)
+ find_package(assimp REQUIRED)
++endif()
+ cmake_policy(POP)
+ 
+ add_library(libslic3r_cgal STATIC
+@@ -703,10 +711,14 @@ endif ()
+ encoding_check(libslic3r)
+ 
+ target_compile_definitions(libslic3r PUBLIC -DUSE_TBB -DTBB_USE_CAPTURED_EXCEPTION=0)
++if(BAMBU_IOS_CORE)
++    target_compile_definitions(libslic3r PRIVATE BAMBU_IOS_CORE)
++endif()
+ target_include_directories(libslic3r PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/TextureToColor PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
+ target_include_directories(libslic3r PUBLIC ${EXPAT_INCLUDE_DIRS})
+ 
+ # Find the OCCT and related libraries.
++if(NOT BAMBU_IOS_CORE)
+ # CMAKE_PREFIX_PATH may be a list (e.g. after sibling dep probes); do not
+ # concatenate "/lib/cmake/occt" onto the whole list string.
+ if(NOT OpenCASCADE_DIR)
+@@ -749,7 +761,19 @@ set(OCCT_LIBS
+     TKMath
+     TKernel
+ )
++endif() # NOT BAMBU_IOS_CORE (OCCT/STEP)
+ 
++set(_bambu_core_occt "")
++if(NOT BAMBU_IOS_CORE)
++    set(_bambu_core_occt ${OCCT_LIBS})
++endif()
++
++set(_bambu_core_opencv "")
++set(_bambu_core_assimp "")
++if(NOT BAMBU_IOS_CORE)
++    set(_bambu_core_opencv opencv_world)
++    set(_bambu_core_assimp assimp::assimp)
++endif()
+ 
+ target_link_libraries(libslic3r
+     noise::noise
+@@ -771,12 +795,12 @@ target_link_libraries(libslic3r
+     ${CMAKE_DL_LIBS}
+     PNG::PNG
+     ZLIB::ZLIB
+-    ${OCCT_LIBS}
++    ${_bambu_core_occt}
+     Clipper2
+     mcut
+-    opencv_world
++    ${_bambu_core_opencv}
+     ${_cgal_tgt}
+-    assimp::assimp
++    ${_bambu_core_assimp}
+     )
+ 
+ if(NOT WIN32)
+diff --git a/src/libslic3r/LogSink.cpp b/src/libslic3r/LogSink.cpp
+index bbccb47e6..df17db867 100644
+--- a/src/libslic3r/LogSink.cpp
++++ b/src/libslic3r/LogSink.cpp
+@@ -125,6 +125,11 @@ void LogSinkBackend::consume(const boost::log::record_view& rec, const std::stri
+         return text_file_backend::consume(rec, formatted_message + s_message_newline);
+     }
+ 
++#ifdef BAMBU_IOS_CORE
++    // The iOS core build has no network key provider: logs stay plaintext.
++    return text_file_backend::consume(rec, formatted_message + s_message_newline);
++#endif
++
+     std::lock_guard<std::mutex> lock(m_log_mutex);
+     update_log_enc_key();// update encryption key if needed
+     try_record_new_log_file(rec);// write encryption info to the log file if needed
+@@ -307,6 +312,7 @@ void LogSinkBackend::get_aes_256_cbc(const LogEncOptions& enc_options,
+         key_time = DEFAULT_KEY_TIME_US_1;
+     }
+ 
++#ifndef BAMBU_IOS_CORE
+     static std::string s_uuid = s_generate_uuid();
+     if (!s_uuid.empty() && !enc_options.enc_key_url.empty()) {
+         const std::string& url = (boost::format("%1%?UID=%2%") % enc_options.enc_key_url % s_uuid).str();
+@@ -327,6 +333,7 @@ void LogSinkBackend::get_aes_256_cbc(const LogEncOptions& enc_options,
+             printf("%s, status = %u, error: %s, use default key\n", __FUNCTION__, status, error.c_str());
+         }).perform_sync();
+     };
++#endif
+ }
+ 
+ // note: the enc key info only be updated when it's empty
+@@ -353,6 +360,7 @@ void LogSinkBackend::update_log_enc_key()
+     }
+ }
+ 
++#ifndef BAMBU_IOS_CORE
+ bool LogSinkBackend::DecodeAES256LogFile(const std::string& file_path, const std::string& output_path, const std::string& log_enc_key, const std::string& log_enc_key_iv)
+ {
+     if (log_enc_key.size() != 32 || log_enc_key_iv.size() != AES_BLOCK_SIZE) {
+@@ -437,6 +445,7 @@ bool LogSinkBackend::DecodeAES256LogFile(const std::string& file_path, const std
+ 
+     return true;
+ }
++#endif // BAMBU_IOS_CORE
+ 
+ namespace {
+ unsigned current_pid()
+diff --git a/src/libslic3r/Model.cpp b/src/libslic3r/Model.cpp
+index d14d805c6..4d23ab78b 100644
+--- a/src/libslic3r/Model.cpp
++++ b/src/libslic3r/Model.cpp
+@@ -41,7 +41,9 @@
+ // BBS: for segment
+ #include "MeshBoolean.hpp"
+ #include "Format/3mf.hpp"
++#ifndef BAMBU_IOS_CORE
+ #include "Format/AssimpImport.hpp"
++#endif
+ 
+ // Transtltion
+ #include "I18N.hpp"
+@@ -223,6 +225,7 @@ Model::~Model()
+         Slic3r::remove_backup(*this, true);
+ }
+ 
++#ifndef BAMBU_IOS_CORE
+ Model Model::read_from_step(const std::string&                                      input_file,
+                             LoadStrategy                                            options,
+                             ImportStepProgressFn                                    stepFn,
+@@ -284,6 +287,8 @@ _finished:
+     return model;
+ }
+ 
++#endif
++
+ static void add_textured_mesh_to_model(Model& model, const TexturedMesh& tex_mesh, const std::string& input_file)
+ {
+     std::string object_name = boost::filesystem::path(input_file).filename().string();
+@@ -424,6 +429,7 @@ Model Model::read_from_file(const std::string&
+     else if (boost::algorithm::iends_with(input_file, ".glb") ||
+              boost::algorithm::iends_with(input_file, ".gltf") ||
+              boost::algorithm::iends_with(input_file, ".fbx")) {
++#ifndef BAMBU_IOS_CORE
+         auto tex_mesh = std::make_shared<TexturedMesh>();
+         result = load_assimp_textured_model(input_file, *tex_mesh, &message);
+         if (result) {
+@@ -434,6 +440,10 @@ Model Model::read_from_file(const std::string&
+                                      << ", path=" << input_file;
+             message = _L("The file format is incompatible and cannot be parsed.");
+         }
++#else
++        result = false;
++        message = _L("Assimp import is disabled in this build.");
++#endif
+     }
+     //BBS: remove the old .amf.xml files
+     //else if (boost::algorithm::iends_with(input_file, ".amf") || boost::algorithm::iends_with(input_file, ".amf.xml"))
+diff --git a/src/libslic3r/Model.hpp b/src/libslic3r/Model.hpp
+index 897fb91de..435db7850 100644
+--- a/src/libslic3r/Model.hpp
++++ b/src/libslic3r/Model.hpp
+@@ -22,7 +22,9 @@
+ #include "libslic3r/Format/AssemblyStepsJson.hpp"
+ #include "libslic3r/Format/AssemblyTreeJson.hpp"
+ //BBS: add step
++#ifndef BAMBU_IOS_CORE
+ #include "Format/STEP.hpp"
++#endif
+ //BBS: add stl
+ #include "Format/STL.hpp"
+ #include "Format/OBJ.hpp"
+@@ -1720,7 +1722,11 @@ public:
+     ModelObjectPtrs     objects;
+ 
+     std::string                         step_import_path;
++#ifndef BAMBU_IOS_CORE
+     std::vector<StepImportTreeNode>     step_import_tree_nodes;
++#else
++    std::vector<int>                    step_import_tree_nodes; // STEP import compiled out
++#endif
+     // Debug-only marker: true for the independent assembly-view model (a_model), false for the prepare model.
+     bool                                is_assembly_model = false;
+     // Wipe tower object.
+@@ -1819,6 +1825,7 @@ public:
+ 
+     OBJECTBASE_DERIVED_COPY_MOVE_CLONE(Model)
+ 
++#ifndef BAMBU_IOS_CORE
+     static Model read_from_step(const std::string&                                      input_file,
+                                 LoadStrategy                                            options,
+                                 ImportStepProgressFn                                    stepFn,
+@@ -1829,6 +1836,7 @@ public:
+                                 bool                                                    is_split_compound,
+                                 std::function<void(const std::vector<std::string>&)>    open_shell_warn_fn = nullptr,
+                                 bool*                                                   has_unit           = nullptr);
++#endif
+ 
+     //BBS: add part plate related logic
+     // BBS: backup
+diff --git a/src/libslic3r/utils.cpp b/src/libslic3r/utils.cpp
+index 5e5ff9b20..ecc89959b 100644
+--- a/src/libslic3r/utils.cpp
++++ b/src/libslic3r/utils.cpp
+@@ -33,7 +33,9 @@
+ 	#endif
+ 	#ifdef __APPLE__
+ 		#include <mach/mach.h>
++		#ifndef BAMBU_IOS_CORE
+ 		#include <libproc.h>
++		#endif
+ 	#endif
+ 	#ifdef __linux__
+ 		#include <sys/stat.h>
+@@ -1215,7 +1217,7 @@ std::string get_process_name(int pid)
+ 	while (auto q = strchr(p + 1, '\\'))
+ 		p = q;
+ 	return decode_path(p);
+-#elif defined __APPLE__
++#elif defined __APPLE__ && !defined(BAMBU_IOS_CORE)
+ 	char pathbuf[PROC_PIDPATHINFO_MAXSIZE] = { 0 };
+ 	if (pid == 0) pid = ::getpid();
+ 	int ret = proc_pidpath(pid, pathbuf, sizeof(pathbuf));
+@@ -1223,6 +1225,8 @@ std::string get_process_name(int pid)
+ 	char* p = pathbuf;
+ 	while (auto q = strchr(p + 1, '/')) p = q;
+ 	return p;
++#elif defined __APPLE__
++	return {}; // libproc is not available on iOS
+ #else
+     char pathbuf[512]  = {0};
+     char proc_path[32] = "/proc/self/exe";
+diff --git a/src/mcut/CMakeLists.txt b/src/mcut/CMakeLists.txt
+index 3b8118661..dfb2ebe6c 100644
+--- a/src/mcut/CMakeLists.txt
++++ b/src/mcut/CMakeLists.txt
+@@ -68,7 +68,7 @@ set( MCUT_VERSION "${MCUT_MAJOR}.${MCUT_MINOR}.${MCUT_PATCH}" )
+ 
+ message(STATUS "[MCUT] version: ${MCUT_VERSION}")
+ 
+-set (CMAKE_CXX_STANDARD 11)
++set (CMAKE_CXX_STANDARD 17)
+ set (CMAKE_CXX_STANDARD_REQUIRED True)
+ set (CMAKE_EXPORT_COMPILE_COMMANDS ON)
+ 
+diff --git a/src/mcut/include/mcut/internal/tpool.h b/src/mcut/include/mcut/internal/tpool.h
+index 9626d8f1c..4591e3e2c 100644
+--- a/src/mcut/include/mcut/internal/tpool.h
++++ b/src/mcut/include/mcut/internal/tpool.h
+@@ -314,9 +314,9 @@ public:
+     tasks and waits for the pool threads to finish.
+ */
+     template <typename FunctionType>
+-    std::future<typename std::result_of<FunctionType()>::type> submit(uint32_t worker_thread_id, FunctionType f)
++    std::future<std::invoke_result_t<FunctionType>> submit(uint32_t worker_thread_id, FunctionType f)
+     {
+-        typedef typename std::result_of<FunctionType()>::type result_type;
++        typedef std::invoke_result_t<FunctionType> result_type;
+ 
+         std::packaged_task<result_type()> task(std::move(f));
+         std::future<result_type> res(task.get_future());
+diff --git a/cmake/modules/FindBoost.cmake b/cmake/modules/FindBoost.cmake
+new file mode 100644
+index 000000000..d01e16fb4
+--- /dev/null
++++ b/cmake/modules/FindBoost.cmake
+@@ -0,0 +1,49 @@
++# Minimal FindBoost for the iOS/Android cross build.
++#
++# The real FindBoost module searches the *host* only (and CMake >= 4 removed
++# the module path for the config packages). Our deps script installs Boost into
++# CMAKE_PREFIX_PATH, so point the classic variables there directly.
++set(Boost_FOUND TRUE)
++set(Boost_VERSION "1.84.0")
++set(Boost_VERSION_STRING "1.84.0")
++set(Boost_VERSION_MAJOR 1)
++set(Boost_VERSION_MINOR 84)
++
++set(_boost_prefix "")
++foreach(_p IN LISTS CMAKE_PREFIX_PATH)
++    if(EXISTS "${_p}/include/boost/version.hpp")
++        set(_boost_prefix "${_p}")
++        break()
++    endif()
++endforeach()
++if(NOT _boost_prefix AND DEFINED ENV{BOOST_ROOT})
++    set(_boost_prefix "$ENV{BOOST_ROOT}")
++endif()
++if(NOT _boost_prefix)
++    message(FATAL_ERROR "FindBoost: cannot locate Boost under CMAKE_PREFIX_PATH")
++endif()
++
++set(Boost_INCLUDE_DIR "${_boost_prefix}/include" CACHE PATH "" FORCE)
++set(Boost_INCLUDE_DIRS "${_boost_prefix}/include")
++set(Boost_LIBRARY_DIRS "${_boost_prefix}/lib")
++
++set(_boost_libs "")
++foreach(_comp ${Boost_FIND_COMPONENTS})
++    if(_comp STREQUAL "system" OR _comp STREQUAL "regex")
++        continue() # header-only since 1.69
++    endif()
++    set(_f "${_boost_prefix}/lib/libboost_${_comp}.a")
++    if(NOT EXISTS "${_f}")
++        message(FATAL_ERROR "FindBoost: missing ${_f}")
++    endif()
++    list(APPEND _boost_libs "${_f}")
++endforeach()
++set(Boost_LIBRARIES ${_boost_libs})
++message(STATUS "Boost ${Boost_VERSION} (iOS cross) at ${_boost_prefix}")
++
++# Some upstream subprojects (libnest2d) link Boost::boost directly.
++if(NOT TARGET Boost::boost)
++    add_library(Boost::boost INTERFACE IMPORTED)
++    set_target_properties(Boost::boost PROPERTIES
++        INTERFACE_INCLUDE_DIRECTORIES "${Boost_INCLUDE_DIR}")
++endif()

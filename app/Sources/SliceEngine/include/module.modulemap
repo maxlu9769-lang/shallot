@@ -1,0 +1,4 @@
+module SliceEngine {
+    header "slice_engine.h"
+    export *
+}

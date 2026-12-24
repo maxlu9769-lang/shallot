@@ -1,0 +1,8 @@
+/build
+/.tools
+/app/Package.resolved
+/app/.bsp/
+/app/.swiftpm/
+__pycache__/
+.DS_Store
+*.ipa

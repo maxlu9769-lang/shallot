@@ -1,0 +1,111 @@
+import SwiftUI
+import UIKit
+
+/// One entry of the object menu. The same list feeds the long-press menu in the
+/// 3D view, the "more" button and the object list.
+struct ObjectAction: Identifiable {
+    var title: String
+    var symbol: String
+    var destructive = false
+    var checked = false
+    var children: [ObjectAction] = []
+    var run: () -> Void = {}
+    var id: String { title }
+}
+
+@MainActor
+enum ObjectActions {
+    /// Actions for the current selection, grouped by separators.
+    static func groups(_ document: SliceDocument) -> [[ObjectAction]] {
+        let selected = document.selectedInstances
+        guard let first = selected.first else { return emptyGroups(document) }
+        let single = selected.count == 1
+        var groups: [[ObjectAction]] = [[
+            ObjectAction(title: "复制", symbol: "plus.square.on.square") { document.duplicateSelection() },
+            ObjectAction(title: "复制多份", symbol: "square.grid.3x3", children: [2, 4, 9, 19].map { count in
+                ObjectAction(title: "\(count) 份", symbol: "number") { document.duplicateSelection(count: count) }
+            }),
+            ObjectAction(title: "放到盘中心", symbol: "scope") { document.onSelection("center") },
+        ]]
+        groups.append([
+            ObjectAction(title: "自动朝向", symbol: "wand.and.sparkles") { document.onSelection("orient") },
+            ObjectAction(title: "选择底面", symbol: "square.3.layers.3d.bottom.filled") { document.tool = .layFlat },
+            ObjectAction(title: "镜像", symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right", children: [("X", "x"), ("Y", "y"), ("Z", "z")].map { name, axis in
+                ObjectAction(title: "沿 \(name) 轴", symbol: "arrow.left.and.right") { document.onSelection("mirror", ["axis": axis]) }
+            }),
+        ])
+        var assign: [ObjectAction] = []
+        if document.state.presets.filaments.count > 1 {
+            assign.append(ObjectAction(title: "耗材", symbol: "circle.lefthalf.filled", children: document.state.presets.filaments.map { filament in
+                ObjectAction(title: "\(filament.slot + 1) · \(filament.label)", symbol: "circle.fill", checked: single && first.object.extruder == filament.slot + 1) {
+                    document.run("extruder", ["targets": selected.map(\.object.id), "slot": filament.slot + 1])
+                }
+            }))
+        }
+        if document.state.plates.count > 1 {
+            assign.append(ObjectAction(title: "移到盘", symbol: "rectangle.stack", children: document.state.plates.map { plate in
+                ObjectAction(title: plate.title, symbol: "square", checked: plate.index == first.instance.plate) { document.onSelection("plate.move", ["index": plate.index]) }
+            }))
+        }
+        if single {
+            assign.append(ObjectAction(title: "拆分", symbol: "square.split.2x1", children: [
+                ObjectAction(title: "拆成多个对象", symbol: "square.on.square") { document.run("split", ["id": first.object.id]) },
+                ObjectAction(title: "拆成多个零件", symbol: "puzzlepiece") { document.run("split", ["id": first.object.id, "parts": true]) },
+            ]))
+        }
+        assign.append(ObjectAction(title: first.instance.printable ? "不打印" : "打印", symbol: first.instance.printable ? "eye.slash" : "eye") {
+            document.onSelection("printable", ["value": !first.instance.printable])
+        })
+        groups.append(assign)
+        groups.append([ObjectAction(title: "删除", symbol: "trash", destructive: true) { document.deleteSelection() }])
+        return groups
+    }
+
+    private static func emptyGroups(_ document: SliceDocument) -> [[ObjectAction]] {
+        [[
+            ObjectAction(title: "全选", symbol: "checkmark.circle") { document.selectAll() },
+            ObjectAction(title: "自动摆放", symbol: "square.grid.2x2") { document.arrange() },
+        ]]
+    }
+
+    static func menu(_ document: SliceDocument) -> UIMenu {
+        func element(_ action: ObjectAction) -> UIMenuElement {
+            if !action.children.isEmpty {
+                return UIMenu(title: action.title, image: UIImage(systemName: action.symbol), children: action.children.map(element))
+            }
+            return UIAction(title: action.title, image: UIImage(systemName: action.symbol), attributes: action.destructive ? .destructive : [],
+                            state: action.checked ? .on : .off) { _ in action.run() }
+        }
+        return UIMenu(children: groups(document).map { UIMenu(options: .displayInline, children: $0.map(element)) })
+    }
+}
+
+/// SwiftUI form of the same menu.
+struct ObjectMenuItems: View {
+    @Environment(SliceDocument.self) private var document
+
+    var body: some View {
+        let groups = ObjectActions.groups(document)
+        ForEach(groups.indices, id: \.self) { index in
+            Section { ForEach(groups[index]) { ObjectMenuItem(action: $0) } }
+        }
+    }
+}
+
+private struct ObjectMenuItem: View {
+    let action: ObjectAction
+
+    var body: some View {
+        if action.children.isEmpty {
+            Button(role: action.destructive ? .destructive : nil, action: action.run) {
+                Label(action.title, systemImage: action.checked ? "checkmark" : action.symbol)
+            }
+        } else {
+            Menu {
+                ForEach(action.children) { child in
+                    Button(action: child.run) { Label(child.title, systemImage: child.checked ? "checkmark" : child.symbol) }
+                }
+            } label: { Label(action.title, systemImage: action.symbol) }
+        }
+    }
+}
