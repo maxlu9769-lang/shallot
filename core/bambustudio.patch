@@ -262,7 +262,7 @@ index dfdbf6798..dc305f0b5 100644
  
  if(NOT WIN32)
 diff --git a/src/libslic3r/Fill/FillFloatingConcentric.cpp b/src/libslic3r/Fill/FillFloatingConcentric.cpp
-index d8f4e1145..a6e90d7e3 100644
+index d8f4e1145..74b62d181 100644
 --- a/src/libslic3r/Fill/FillFloatingConcentric.cpp
 +++ b/src/libslic3r/Fill/FillFloatingConcentric.cpp
 @@ -152,10 +152,11 @@ static ExtrusionPaths floating_thick_polyline_to_extrusion_paths(const FloatingT
@@ -289,14 +289,16 @@ index d8f4e1145..a6e90d7e3 100644
      Point prev(path[prev_idx].x(), path[prev_idx].y());
      Point next(path[next_idx].x(), path[next_idx].y());
      Point curr(path[idx].x(), path[idx].y());
-@@ -695,7 +699,9 @@ FloatingThickPolylines FillFloatingConcentric::resplit_order_loops(Point curr_po
+@@ -695,7 +699,11 @@ FloatingThickPolylines FillFloatingConcentric::resplit_order_loops(Point curr_po
  
              EdgeGrid::Grid grid;
              grid.set_bbox(bbox_line);
 -            grid.create({ polyline.points }, scaled<coord_t>(10.), !all_extrusions[idx]->is_closed);
-+            // The grid only keeps pointers to the points, so they must outlive it.
++            // The grid only keeps pointers to the points, so they must outlive it. A closed line repeats
++            // its first point at the end; "open" lets the grid recognise that, "closed" would add an
++            // edge without length that counts as an intersection.
 +            const std::vector<Points> contours{ polyline.points };
-+            grid.create(contours, scaled<coord_t>(10.), !all_extrusions[idx]->is_closed);
++            grid.create(contours, scaled<coord_t>(10.), true);
              if (grid.has_intersecting_edges())
                  is_self_intersect = true;
          }
