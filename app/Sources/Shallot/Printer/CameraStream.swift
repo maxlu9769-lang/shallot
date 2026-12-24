@@ -27,13 +27,13 @@ final class CameraStream: NSObject, URLSessionStreamDelegate {
     func start(_ profile: PrinterProfile) {
         guard !isRunning else { return }
         guard profile.isConfigured else {
-            message = "请先在设备页连接打印机"
+            message = loc("请先在设备页连接打印机")
             return
         }
         generation += 1
         let gen = generation
         isRunning = true
-        message = "正在连接摄像头…"
+        message = loc("正在连接摄像头…")
 
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 15
@@ -71,7 +71,7 @@ final class CameraStream: NSObject, URLSessionStreamDelegate {
         task.write(auth, timeout: 10) { [weak self] error in
             if let error {
                 Task { @MainActor in
-                    self?.message = "鉴权失败：\(error.localizedDescription)"
+                    self?.message = loc("鉴权失败：\(error.localizedDescription)")
                     self?.stop()
                 }
             }
@@ -84,7 +84,7 @@ final class CameraStream: NSObject, URLSessionStreamDelegate {
                 guard header.count == 16, gen == generation else { break }
                 let size = Int(header.withUnsafeBytes { $0.load(as: UInt32.self) })
                 guard size > 100, size < 10_000_000 else {
-                    message = "帧长度异常：\(size)"
+                    message = loc("帧长度异常：\(size)")
                     break
                 }
                 let jpeg = try await task.readData(minLength: size, maxLength: size, timeout: 15)
@@ -95,7 +95,7 @@ final class CameraStream: NSObject, URLSessionStreamDelegate {
                 }
             } catch {
                 if gen == generation {
-                    message = "摄像头连接断开：\(error.localizedDescription)"
+                    message = loc("摄像头连接断开：\(error.localizedDescription)")
                 }
                 break
             }

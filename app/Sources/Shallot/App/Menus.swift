@@ -14,7 +14,7 @@ struct AppMenus: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("关于 \(Brand.name)", systemImage: "info.circle") { app.showsAbout = true }
-            Button("外观…", systemImage: "paintpalette") { app.showsAppearance = true }
+            Button("外观和语言…", systemImage: "paintpalette") { app.showsAppearance = true }
         }
         // The whole file menu; see `MenuSetup` for why it is one group. ⌘O is in
         // `RootView`: the system has its own "Open" with that shortcut.
@@ -39,9 +39,9 @@ struct AppMenus: Commands {
             Button("打印…", systemImage: "printer") { app.printCurrentPlate() }.keyboardShortcut("p").disabled(!isSliced)
         }
         CommandGroup(replacing: .undoRedo) {
-            Button(document.state.undo.map { "撤销\($0)" } ?? "撤销", systemImage: "arrow.uturn.backward") { document.undo() }
+            Button(document.state.undo.map { loc("撤销\($0)") } ?? loc("撤销"), systemImage: "arrow.uturn.backward") { document.undo() }
                 .keyboardShortcut("z").disabled(!isEditing || document.state.undo == nil)
-            Button(document.state.redo.map { "重做\($0)" } ?? "重做", systemImage: "arrow.uturn.forward") { document.redo() }
+            Button(document.state.redo.map { loc("重做\($0)") } ?? loc("重做"), systemImage: "arrow.uturn.forward") { document.redo() }
                 .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!isEditing || document.state.redo == nil)
         }
         CommandGroup(replacing: .sidebar) {
@@ -78,11 +78,25 @@ struct AppMenus: Commands {
             Divider()
             Button("添加盘", systemImage: "plus.rectangle.on.rectangle") { document.run("plate.add") }.disabled(!isEditing)
         }
+        CommandGroup(replacing: .help) { HelpButtons(app: app) }
     }
 
-    private func view(_ title: String, _ symbol: String, _ direction: OrbitCamera.Direction, _ key: KeyEquivalent) -> some View {
+    private func view(_ title: LocalizedStringKey, _ symbol: String, _ direction: OrbitCamera.Direction, _ key: KeyEquivalent) -> some View {
         Button(title, systemImage: symbol) { app.viewport.requestedView = direction }
             .keyboardShortcut(key, modifiers: [.command, .option]).disabled(app.page != .workspace)
+    }
+}
+
+/// The same in the menu bar and on the home page.
+struct HelpButtons: View {
+    let app: AppModel
+
+    var body: some View {
+        Button("操作指南", systemImage: "hand.tap") { app.showsControls = true }
+        Button("用示例模型试一遍", systemImage: "cube") { app.startTour() }.disabled(!app.document.isReady)
+        Button("欢迎页", systemImage: "sparkles") { app.showsWelcome = true }
+        Divider()
+        Link(destination: Brand.issues) { Label("报告问题", systemImage: "exclamationmark.bubble") }
     }
 }
 

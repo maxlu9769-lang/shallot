@@ -36,18 +36,18 @@ final class PrintJob {
     var text: String {
         switch stage {
         case .idle: ""
-        case .packing: "正在生成打印文件"
-        case .uploading: "正在上传 \(Int(progress * 100))%"
-        case .starting: "等待打印机确认"
-        case .done: "打印机已开始任务"
+        case .packing: loc("正在生成打印文件")
+        case .uploading: loc("正在上传 \(Int(progress * 100))%")
+        case .starting: loc("等待打印机确认")
+        case .done: loc("打印机已开始任务")
         case .failed(let reason): reason
         }
     }
 
     func send(_ document: SliceDocument, to printer: PrinterStore, name: String, options: PrintOptions) async {
         guard !isRunning else { return }
-        guard printer.isLive else { stage = .failed("打印机没有连接"); return }
-        guard !printer.isJobActive else { stage = .failed("打印机正在工作，请等当前任务结束"); return }
+        guard printer.isLive else { stage = .failed(loc("打印机没有连接")); return }
+        guard !printer.isJobActive else { stage = .failed(loc("打印机正在工作，请等当前任务结束")); return }
         if let reason = printer.mismatch(with: document.state.presets.printer) { stage = .failed(reason); return }
         stage = .packing
         progress = 0
@@ -67,8 +67,8 @@ final class PrintJob {
             stage = .starting
             switch await printer.startPrint(name: name, file: file, md5: md5, options: options) {
             case 0?: stage = .done
-            case let code?: stage = .failed("打印机拒绝了任务（\(code)）。请在打印机上确认已开启局域网模式和开发者模式")
-            case nil: stage = .failed("文件已上传，但打印机没有回应")
+            case let code?: stage = .failed(loc("打印机拒绝了任务（\(code)）。请在打印机上确认已开启局域网模式和开发者模式"))
+            case nil: stage = .failed(loc("文件已上传，但打印机没有回应"))
             }
         } catch {
             stage = .failed(error.localizedDescription)

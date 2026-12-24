@@ -37,6 +37,8 @@ struct RootView: View {
         .background { Button("打开项目") { app.openProject() }.keyboardShortcut("o").opacity(0).accessibilityHidden(true) }
         .sheet(isPresented: $app.showsAbout) { AboutView() }
         .sheet(isPresented: $app.showsAppearance) { AppearanceView() }
+        .sheet(isPresented: $app.showsControls) { ControlsView() }
+        .sheet(isPresented: $app.showsWelcome) { WelcomeView() }
         .alert("另存为", isPresented: $app.isNaming) {
             TextField("项目名称", text: $app.newName)
             Button("取消", role: .cancel) {}

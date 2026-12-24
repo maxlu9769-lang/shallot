@@ -39,13 +39,16 @@ for key, all_sizes in (("CFBundleIcons", sizes), ("CFBundleIcons~ipad", sizes + 
             name: {"CFBundleIconFiles": [f"Icon-{name}-{s}" for s in all_sizes]} for name in ("green", "blue", "orange", "pink", "graphite")
         },
     }
-# The interface is Chinese; without this the system parts of it (menu bar, dates,
-# standard buttons) would be English on every device.
-plist["CFBundleDevelopmentRegion"] = "zh-Hans"
-plist["CFBundleLocalizations"] = ["zh-Hans"]
+# The code is written in Chinese, but whoever speaks none of the languages is better
+# served with English.
+plist["CFBundleDevelopmentRegion"] = "en"
+plist["CFBundleLocalizations"] = sorted(name[:-6] for name in os.listdir(os.path.dirname(os.path.abspath(path))) if name.endswith(".lproj"))
+# Offers the choice of language in Settings also to those who use only one.
+plist["UIPrefersShowingLanguageSettings"] = True
 # Projects are ordinary files: show them in the Files app.
 plist["UIFileSharingEnabled"] = True
-plist["NSLocalNetworkUsageDescription"] = "用于连接同一网络里的打印机：查看状态、发送打印任务和摄像头画面。"
+# Translated in InfoPlist.strings.
+plist["NSLocalNetworkUsageDescription"] = "To reach the printer in the same network: status, print jobs and camera."
 
 # "Open in Bambu Studio" on MakerWorld, also when it is tapped in Safari.
 plist["CFBundleURLTypes"] = [{

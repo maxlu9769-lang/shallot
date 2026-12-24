@@ -26,7 +26,7 @@ struct DeviceView: View {
                 }
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle(printer.profile.isConfigured ? printer.displayName : "设备")
+            .navigationTitle(printer.profile.isConfigured ? printer.displayName : loc("设备"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -93,7 +93,7 @@ struct DeviceView: View {
                 }
                 Spacer()
                 if printer.isJobActive {
-                    Button(printer.isPaused ? "继续" : "暂停", systemImage: printer.isPaused ? "play.fill" : "pause.fill") { printer.isPaused ? printer.resume() : printer.pause() }.buttonStyle(.bordered)
+                    Button(printer.isPaused ? "继续打印" : "暂停", systemImage: printer.isPaused ? "play.fill" : "pause.fill") { printer.isPaused ? printer.resume() : printer.pause() }.buttonStyle(.bordered)
                     Button("停止", systemImage: "stop.fill", role: .destructive) { confirmsStop = true }.buttonStyle(.bordered)
                 } else if !printer.isLive, printer.link != .connecting {
                     Button("连接") { printer.connect() }.buttonStyle(.borderedProminent)
@@ -128,7 +128,7 @@ struct DeviceView: View {
                                 if slot.isEmpty { Circle().strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4])).frame(width: 40, height: 40) }
                                 else { FilamentSwatch(colour: slot.color, size: 40) }
                                 Text(slot.displayName).font(.subheadline.weight(.semibold))
-                                Text(slot.isEmpty ? "空" : slot.material).font(.footnote).foregroundStyle(.secondary)
+                                Text(slot.isEmpty ? loc("空") : slot.material).font(.footnote).foregroundStyle(.secondary)
                             }
                             .frame(maxWidth: .infinity).padding(.vertical, 14)
                             .background(.fill.quaternary, in: .rect(cornerRadius: 16))
@@ -200,7 +200,7 @@ struct DeviceView: View {
         .disabled(!printer.isLive)
     }
 
-    private func temperature(_ title: String, _ now: Double, _ target: Double, _ range: ClosedRange<Double>, set: @escaping (Int) -> Void) -> some View {
+    private func temperature(_ title: LocalizedStringKey, _ now: Double, _ target: Double, _ range: ClosedRange<Double>, set: @escaping (Int) -> Void) -> some View {
         LabeledContent {
             NumberField(value: target, unit: "°C", decimals: 0, range: range, step: 5) { set(Int($0)) }
         } label: {

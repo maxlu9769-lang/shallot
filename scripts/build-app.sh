@@ -15,7 +15,13 @@ for arg in "$@"; do
 done
 [ -f "$SHALLOT_BUILD/core-ios/src/libslic3r/liblibslic3r.a" ] || { echo "Run core/build-core.sh ios first." >&2; exit 1; }
 RESOURCES="$SHALLOT_BUILD/resources"
-[ -f "$RESOURCES/settings_layout.json" ] || python3 "$ROOT/scripts/build-resources.py" "$UPSTREAM" "$RESOURCES"
+# Again when a language was added or the script changed.
+WANTED="$(ls "$ROOT/app/Languages"; md5sum <"$ROOT/scripts/build-resources.py")"
+if [ "$(cat "$RESOURCES/.made-for" 2>/dev/null)" != "$WANTED" ]; then
+  python3 "$ROOT/scripts/build-resources.py" "$UPSTREAM" "$RESOURCES"
+  echo "$WANTED" >"$RESOURCES/.made-for"
+fi
+python3 "$ROOT/scripts/check-languages.py"
 
 # xtool builds inside the package, so it works on a copy: the repository stays small.
 PACKAGE="$SHALLOT_BUILD/swift"
@@ -41,6 +47,9 @@ fi
 APP="$SHALLOT_BUILD/app/$SLICE/Shallot.app"
 rm -rf "${APP:?}"; mkdir -p "$(dirname "$APP")"
 cp -R "$PACKAGE/xtool/Shallot.app" "$APP"
+cp -R "$ROOT"/app/Languages/*.lproj "$APP/"
+python3 "$ROOT/scripts/check-languages.py" --source "$APP/zh-Hans.lproj/Localizable.strings"
+cp "$ROOT/tests/fixtures/shallot.stl" "$APP/Example.stl"
 BUILD_NUMBER="$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)" python3 "$ROOT/scripts/patch-plist.py" "$APP/Info.plist"
 cp "$ROOT"/app/Icon/{AppIcon,Icon-,Preview-}*.png "$APP/"
 cp "$ROOT/LICENSE" "$APP/LICENSE.txt"

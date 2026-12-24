@@ -7,14 +7,14 @@ struct AboutView: View {
     private struct Credit: Identifiable { var work: String; var people: String; var id: String { work } }
 
     private let core = [
-        Credit(work: "Bambu Studio", people: "Bambu Lab 与贡献者"),
-        Credit(work: "PrusaSlicer", people: "Prusa Research 与贡献者"),
-        Credit(work: "Slic3r", people: "Alessandro Ranellucci 与贡献者"),
+        Credit(work: "Bambu Studio", people: loc("Bambu Lab 与贡献者")),
+        Credit(work: "PrusaSlicer", people: loc("Prusa Research 与贡献者")),
+        Credit(work: "Slic3r", people: loc("Alessandro Ranellucci 与贡献者")),
     ]
     private let app = [
-        Credit(work: "产品设计、测试与维护", people: Brand.author),
-        Credit(work: "内核的 iOS 移植、局域网通信、摄像头", people: "DeepSeek"),
-        Credit(work: "引擎接口、界面与交互、MakerWorld", people: "Claude"),
+        Credit(work: loc("产品设计、测试与维护"), people: Brand.author),
+        Credit(work: loc("内核的 iOS 移植、局域网通信、摄像头"), people: "DeepSeek"),
+        Credit(work: loc("引擎接口、界面与交互、MakerWorld"), people: "Claude"),
     ]
 
     var body: some View {
@@ -26,7 +26,7 @@ struct AboutView: View {
                             Image(uiImage: icon).resizable().frame(width: 104, height: 104).clipShape(.rect(cornerRadius: 24))
                         }
                         Text(Brand.name).font(.title.bold())
-                        Text(verbatim: "版本 \(Brand.version)（\(Brand.build)）").font(.subheadline).foregroundStyle(.secondary)
+                        Text("版本 \(Brand.version)（\(Brand.build)）").font(.subheadline).foregroundStyle(.secondary)
                         Text("iPad 上的 3D 打印切片软件").font(.subheadline)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 10)

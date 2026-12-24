@@ -148,8 +148,8 @@ struct PrintSheet: View {
     }
 
     private func warning(_ filament: SliceInfo.Filament, _ tray: AmsSlot) -> String? {
-        if tray.isEmpty { return "\(tray.displayName) 是空的" }
-        if tray.material.uppercased() != filament.type.uppercased() { return "切片用的是 \(filament.type)，\(tray.displayName) 里是 \(tray.material)" }
+        if tray.isEmpty { return loc("\(tray.displayName) 是空的") }
+        if tray.material.uppercased() != filament.type.uppercased() { return loc("切片用的是 \(filament.type)，\(tray.displayName) 里是 \(tray.material)") }
         return nil
     }
 
@@ -185,23 +185,11 @@ struct PrinterSetup: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var profile = PrinterProfile()
-    @FocusState private var field: Field?
-    private enum Field: Int { case host, serial, code, name }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("IP 地址", text: $profile.host).keyboardType(.numbersAndPunctuation).focused($field, equals: .host)
-                    TextField("序列号", text: $profile.serial).textInputAutocapitalization(.characters).focused($field, equals: .serial)
-                    SecureField("访问码", text: $profile.accessCode).focused($field, equals: .code)
-                    TextField("名称（可不填）", text: $profile.name).focused($field, equals: .name)
-                } footer: {
-                    Text("在打印机屏幕的「设置 → 网络」里可以看到 IP 地址和访问码，序列号在「设置 → 设备」。iPad 要和打印机在同一个网络。访问码只保存在这台 iPad 上。")
-                }
-                .autocorrectionDisabled()
-                .submitLabel(.next)
-                .onSubmit { field = field.flatMap { Field(rawValue: $0.rawValue + 1) } }
+                Section { PrinterFields(profile: $profile) } footer: { PrinterFields.help }
                 if app.printer.profile.isConfigured {
                     Section { Button("移除这台打印机", role: .destructive) { app.printer.forget(); dismiss() } }
                 }
@@ -213,5 +201,25 @@ struct PrinterSetup: View {
             }
         }
         .onAppear { profile = app.printer.profile }
+    }
+}
+
+struct PrinterFields: View {
+    @Binding var profile: PrinterProfile
+    @FocusState private var field: Field?
+    private enum Field: Int { case host, serial, code, name }
+
+    static let help = Text("在打印机屏幕的「设置 → 网络」里可以看到 IP 地址和访问码，序列号在「设置 → 设备」。iPad 要和打印机在同一个网络，打印机要开启局域网模式和开发者模式。访问码只保存在这台 iPad 上。")
+
+    var body: some View {
+        Group {
+            TextField("IP 地址", text: $profile.host).keyboardType(.numbersAndPunctuation).focused($field, equals: .host)
+            TextField("序列号", text: $profile.serial).textInputAutocapitalization(.characters).focused($field, equals: .serial)
+            SecureField("访问码", text: $profile.accessCode).focused($field, equals: .code)
+            TextField("名称（可不填）", text: $profile.name).focused($field, equals: .name)
+        }
+        .autocorrectionDisabled()
+        .submitLabel(.next)
+        .onSubmit { field = field.flatMap { Field(rawValue: $0.rawValue + 1) } }
     }
 }

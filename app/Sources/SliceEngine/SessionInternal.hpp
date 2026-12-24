@@ -38,7 +38,8 @@ struct Library {
     std::recursive_mutex                          mutex;
     std::unique_ptr<Slic3r::AppConfig>            app;
     std::unique_ptr<Slic3r::PresetBundle>         presets;
-    std::unordered_map<std::string, std::string>  translations;
+    std::unordered_map<std::string, std::string>  translations; // English -> language of the app
+    bs_text_fn                                    text = nullptr;
     std::string                                   resources_dir;
     bool                                          ready = false;
     /// Bumped whenever a preset, option or filament slot changes.
@@ -47,7 +48,10 @@ struct Library {
 Library &library();
 
 /// Chinese text of an official English string, or the string itself.
+/// Texts of Bambu Studio, from its own translations.
 std::string tr(const std::string &text);
+/// Texts of this engine, from the tables of the app. %1%, %2% ... stand for the arguments.
+std::string ui(const char *text, std::initializer_list<std::string> arguments = {});
 char *dup_string(const std::string &text);
 void  set_error(char **out, const std::string &text);
 std::string dump(const json &value);

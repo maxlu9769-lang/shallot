@@ -14,7 +14,7 @@ struct PrinterProfile: Equatable, Codable {
     private static let key = "printer_profile_v2"
 
     var isConfigured: Bool { !host.isEmpty && !serial.isEmpty && !accessCode.isEmpty }
-    var displayName: String { name.isEmpty ? "Bambu Lab 打印机" : name }
+    var displayName: String { name.isEmpty ? loc("Bambu Lab 打印机") : name }
 
     static func load() -> PrinterProfile {
         guard let data = UserDefaults.standard.data(forKey: key), var profile = try? JSONDecoder().decode(PrinterProfile.self, from: data) else { return PrinterProfile() }
@@ -96,22 +96,22 @@ final class PrinterStore {
 
     var linkText: String {
         switch link {
-        case .idle: profile.isConfigured ? "未连接" : "还没有添加打印机"
-        case .connecting: attempts > 0 ? "正在重新连接…" : "正在连接…"
-        case .connected: "已连接"
-        case .failed(let reason): "连接失败：\(reason)"
+        case .idle: profile.isConfigured ? loc("未连接") : loc("还没有添加打印机")
+        case .connecting: attempts > 0 ? loc("正在重新连接…") : loc("正在连接…")
+        case .connected: loc("已连接")
+        case .failed(let reason): loc("连接失败：\(reason)")
         }
     }
 
     var stateText: String {
         guard isLive else { return linkText }
         return switch snapshot.state {
-        case "RUNNING": "打印中"
-        case "PAUSE": "已暂停"
-        case "FINISH": "已完成"
-        case "FAILED": "已失败"
-        case "PREPARE", "SLICING": "准备中"
-        default: "空闲"
+        case "RUNNING": loc("打印中")
+        case "PAUSE": loc("已暂停")
+        case "FINISH": loc("已完成")
+        case "FAILED": loc("已失败")
+        case "PREPARE", "SLICING": loc("准备中")
+        default: loc("空闲")
         }
     }
 
@@ -124,43 +124,43 @@ final class PrinterStore {
     static func errorText(for code: Int) -> String {
         switch code {
         // 0x0300xxxx · 任务类
-        case 0x03004000: return "Z 轴回零失败，任务已停止"
-        case 0x03004006: return "喷嘴堵塞"
-        case 0x03004008: return "AMS 换料失败，请检查耗材路径"
-        case 0x0300400B: return "打印机内部通信异常"
-        case 0x0300400C: return "任务已被取消"
-        case 0x03004010: return "喷嘴偏移校准失败"
-        case 0x03004011: return "流量动态校准失败"
-        case 0x03004057: return "Z 步进丢失，任务已停止"
+        case 0x03004000: return loc("Z 轴回零失败，任务已停止")
+        case 0x03004006: return loc("喷嘴堵塞")
+        case 0x03004008: return loc("AMS 换料失败，请检查耗材路径")
+        case 0x0300400B: return loc("打印机内部通信异常")
+        case 0x0300400C: return loc("任务已被取消")
+        case 0x03004010: return loc("喷嘴偏移校准失败")
+        case 0x03004011: return loc("流量动态校准失败")
+        case 0x03004057: return loc("Z 步进丢失，任务已停止")
         // 0x0300xxxx · 暂停/检测类
-        case 0x03008000: return "打印被暂停（原因未知），可点击继续"
-        case 0x03008001: return "打印已被用户暂停"
-        case 0x03008003: return "AI 检测到打印缺陷（炒面），请检查模型后继续"
-        case 0x03008005: return "工具头前盖脱落，请装回前盖后点击继续"
-        case 0x0300800A: return "AI 检测到耗材堆积（pile-up）"
-        case 0x0300800B: return "切刀卡住"
-        case 0x0300800C: return "检测到跳步，已自动恢复，请继续并检查层移"
-        case 0x0300800D: return "挤出机不出料，请检查喷嘴/耗材"
-        case 0x0300800E: return "打印文件不可用"
-        case 0x03008013: return "文件内 pause 指令触发暂停"
-        case 0x03008015: return "外挂耗材用尽"
-        case 0x03008017: return "热床检出异物，请清理后继续"
-        case 0x03008019: return "未检测到打印板，请放好打印板"
-        case 0x03008021: return "喷嘴未安装或安装不到位，请检查喷嘴"
+        case 0x03008000: return loc("打印被暂停（原因未知），可点击继续")
+        case 0x03008001: return loc("打印已被用户暂停")
+        case 0x03008003: return loc("AI 检测到打印缺陷（炒面），请检查模型后继续")
+        case 0x03008005: return loc("工具头前盖脱落，请装回前盖后点击继续")
+        case 0x0300800A: return loc("AI 检测到耗材堆积（pile-up）")
+        case 0x0300800B: return loc("切刀卡住")
+        case 0x0300800C: return loc("检测到跳步，已自动恢复，请继续并检查层移")
+        case 0x0300800D: return loc("挤出机不出料，请检查喷嘴/耗材")
+        case 0x0300800E: return loc("打印文件不可用")
+        case 0x03008013: return loc("文件内 pause 指令触发暂停")
+        case 0x03008015: return loc("外挂耗材用尽")
+        case 0x03008017: return loc("热床检出异物，请清理后继续")
+        case 0x03008019: return loc("未检测到打印板，请放好打印板")
+        case 0x03008021: return loc("喷嘴未安装或安装不到位，请检查喷嘴")
         // 0x0500xxxx · 文件/网络/检测类
-        case 0x0500403F: return "下载打印任务失败（检查网络 / md5 是否匹配）"
-        case 0x05004037: return "切片文件与机型不匹配"
-        case 0x05004038: return "喷嘴直径不匹配"
-        case 0x05004046: return "3MF 文件无效，打印已停止"
-        case 0x05004070: return "安装了激光/切割模块，无法开始 3D 打印"
-        case 0x05008013: return "打印文件不可用，请检查存储介质"
-        case 0x05008040: return "工具头前盖未安装到位，移动工具头可能损坏打印机"
-        case 0x05008051: return "检测到的打印板与 G-code 不一致"
-        case 0x05008061: return "未检测到打印板"
-        case 0x0500806E: return "热床检出异物"
-        case 0x05008089: return "异物检测触发暂停"
-        case 0x05008099: return "AI 检测疑似层移/塌陷"
-        default: return String(format: "打印机报告错误 0x%08X", code)
+        case 0x0500403F: return loc("下载打印任务失败（检查网络 / md5 是否匹配）")
+        case 0x05004037: return loc("切片文件与机型不匹配")
+        case 0x05004038: return loc("喷嘴直径不匹配")
+        case 0x05004046: return loc("3MF 文件无效，打印已停止")
+        case 0x05004070: return loc("安装了激光/切割模块，无法开始 3D 打印")
+        case 0x05008013: return loc("打印文件不可用，请检查存储介质")
+        case 0x05008040: return loc("工具头前盖未安装到位，移动工具头可能损坏打印机")
+        case 0x05008051: return loc("检测到的打印板与 G-code 不一致")
+        case 0x05008061: return loc("未检测到打印板")
+        case 0x0500806E: return loc("热床检出异物")
+        case 0x05008089: return loc("异物检测触发暂停")
+        case 0x05008099: return loc("AI 检测疑似层移/塌陷")
+        default: return loc("打印机报告错误 \(String(format: "0x%08X", code))")
         }
     }
 
@@ -169,10 +169,10 @@ final class PrinterStore {
     func mismatch(with sliced: PresetsState.Printer) -> String? {
         guard isLive else { return nil }
         if let actual = PrinterModels.names[snapshot.model], !sliced.modelID.isEmpty, sliced.modelID != snapshot.model {
-            return "切片用的是 \(sliced.model)，连接的是 \(actual)。请换成对应的打印机预设后重新切片"
+            return loc("切片用的是 \(sliced.model)，连接的是 \(actual)。请换成对应的打印机预设后重新切片")
         }
         if let actual = Double(snapshot.nozzle), let wanted = Double(sliced.nozzle), abs(actual - wanted) > 0.01 {
-            return "切片用的是 \(sliced.nozzle) mm 喷嘴，打印机上装的是 \(snapshot.nozzle) mm"
+            return loc("切片用的是 \(sliced.nozzle) mm 喷嘴，打印机上装的是 \(snapshot.nozzle) mm")
         }
         return nil
     }
@@ -327,7 +327,7 @@ final class PrinterStore {
     }
 
     func changeFilament(load: Bool, tray: AmsSlot) {
-        guard canMove else { message = "打印时不能换料"; return }
+        guard canMove else { message = loc("打印时不能换料"); return }
         let temperature = Int(snapshot.nozzleTarget > 0 ? snapshot.nozzleTarget : 220)
         client?.amsChangeFilament(load: load, amsId: tray.unit, slotId: tray.id, oldTemp: temperature, newTemp: temperature)
         message = nil

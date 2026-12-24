@@ -28,7 +28,7 @@ private final class ProgressBox {
 
 /// Preset library: loaded once per launch, off the main thread.
 enum EngineLibrary {
-    /// Folder with presets, translations and the settings layout.
+    /// Folder with presets, texts of Bambu Studio and the settings layout.
     static var resources: URL { Bundle.main.bundleURL.appendingPathComponent("StudioResources", isDirectory: true) }
 
     static func open() async throws {
@@ -39,9 +39,10 @@ enum EngineLibrary {
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
         try await Task.detached(priority: .userInitiated) {
             var error: UnsafeMutablePointer<CChar>?
-            let code = bs_library_open(resources.path, support.path, temporary.path, &error)
+            let lookup: bs_text_fn = { key in key.flatMap { strdup(Bundle.main.localizedString(forKey: String(cString: $0), value: nil, table: nil)) } }
+            let code = bs_library_open(resources.path, support.path, temporary.path, Language.current, lookup, &error)
             let text = take(error)
-            guard code == BS_OK else { throw EngineError(message: "预设库载入失败：\(text ?? "\(code)")") }
+            guard code == BS_OK else { throw EngineError(message: loc("预设库载入失败：\(text ?? "\(code)")")) }
         }.value
     }
 
@@ -55,7 +56,8 @@ enum EngineLibrary {
     static func settingsLayout() -> SettingsLayout {
         let url = resources.appendingPathComponent("settings_layout.json")
         guard let data = try? Data(contentsOf: url),
-              let layout = try? JSONDecoder().decode(SettingsLayout.self, from: data) else { return SettingsLayout() }
+              var layout = try? JSONDecoder().decode(SettingsLayout.self, from: data) else { return SettingsLayout() }
+        layout.translate { take(bs_library_text($0)) ?? $0 }
         return layout
     }
 }
@@ -100,7 +102,7 @@ final class EngineSession: @unchecked Sendable {
     private let handle: OpaquePointer
 
     init() throws {
-        guard let handle = bs_session_create() else { throw EngineError(message: "引擎没有就绪") }
+        guard let handle = bs_session_create() else { throw EngineError(message: loc("引擎没有就绪")) }
         self.handle = handle
     }
 
@@ -109,7 +111,7 @@ final class EngineSession: @unchecked Sendable {
     // MARK: Document
 
     func state() throws -> DocumentState {
-        guard let text = take(bs_session_state(handle)) else { throw EngineError(message: "读取项目状态失败") }
+        guard let text = take(bs_session_state(handle)) else { throw EngineError(message: loc("读取项目状态失败")) }
         return try JSONDecoder().decode(DocumentState.self, from: Data(text.utf8))
     }
 
@@ -121,10 +123,10 @@ final class EngineSession: @unchecked Sendable {
         let data = try JSONSerialization.data(withJSONObject: payload)
         guard let reply = take(bs_session_command(handle, String(decoding: data, as: UTF8.self))),
               let object = try JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any] else {
-            throw EngineError(message: "引擎没有响应")
+            throw EngineError(message: loc("引擎没有响应"))
         }
         guard object["ok"] as? Bool == true else {
-            throw EngineError(message: object["error"] as? String ?? "操作失败", code: object["code"] as? String)
+            throw EngineError(message: object["error"] as? String ?? loc("操作失败"), code: object["code"] as? String)
         }
         return object
     }
@@ -143,7 +145,7 @@ final class EngineSession: @unchecked Sendable {
             let code = bs_session_open(handle, url.path, asProject ? BS_OPEN_PROJECT : BS_OPEN_GEOMETRY,
                                        ProgressBox.callback, box.toOpaque(), &reply)
             let text = take(reply) ?? ""
-            guard code == BS_OK else { throw EngineError(message: text.isEmpty ? "无法读取这个文件" : text) }
+            guard code == BS_OK else { throw EngineError(message: text.isEmpty ? loc("无法读取这个文件") : text) }
             return (try? JSONDecoder().decode(OpenReport.self, from: Data(text.utf8))) ?? OpenReport()
         }.value
     }
@@ -161,7 +163,7 @@ final class EngineSession: @unchecked Sendable {
             var error: UnsafeMutablePointer<CChar>?
             let code = body(&error)
             let text = take(error)
-            guard code == BS_OK else { throw EngineError(message: text ?? "写入文件失败") }
+            guard code == BS_OK else { throw EngineError(message: text ?? loc("写入文件失败")) }
         }.value
     }
 
@@ -205,7 +207,7 @@ final class EngineSession: @unchecked Sendable {
             let code = bs_session_slice(handle, Int32(plate), url.path, ProgressBox.callback, box.toOpaque(), &error)
             let text = take(error)
             if code == BS_CANCELLED { return false }
-            guard code == BS_OK else { throw EngineError(message: text ?? "切片失败") }
+            guard code == BS_OK else { throw EngineError(message: text ?? loc("切片失败")) }
             return true
         }.value
     }

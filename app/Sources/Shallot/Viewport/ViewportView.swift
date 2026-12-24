@@ -13,6 +13,8 @@ final class ViewportModel {
     /// Set by buttons; the view animates there and clears it.
     var requestedView: OrbitCamera.Direction?
     var insets = EdgeInsets()
+    /// Counts how often the user has turned, moved or zoomed the view.
+    fileprivate(set) var cameraMoves = 0
 }
 
 /// The one 3D view of the workspace. Shows the models or, in preview, the
@@ -72,7 +74,7 @@ final class ViewportUIView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
         isMultipleTouchEnabled = true
         isAccessibilityElement = true
         accessibilityIdentifier = "viewport"
-        accessibilityLabel = "打印盘"
+        accessibilityLabel = loc("打印盘")
         accessibilityTraits = .allowsDirectInteraction
         focusEffect = nil
         installGestures()
@@ -424,7 +426,7 @@ final class ViewportUIView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     }
 
     @objc private func panned(_ recognizer: UIPanGestureRecognizer) {
-        guard recognizer.state == .changed || recognizer.state == .began else { return }
+        guard recognizer.state == .changed || recognizer.state == .began else { cameraMoved(recognizer); return }
         stopAnimation()
         let t = recognizer.translation(in: self)
         recognizer.setTranslation(.zero, in: self)
@@ -433,12 +435,15 @@ final class ViewportUIView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     }
 
     @objc private func pinched(_ recognizer: UIPinchGestureRecognizer) {
-        guard recognizer.state == .changed || recognizer.state == .began else { return }
+        guard recognizer.state == .changed || recognizer.state == .began else { cameraMoved(recognizer); return }
         zoom(by: Double(recognizer.scale), at: recognizer.location(in: self))
         recognizer.scale = 1
     }
 
+    private func cameraMoved(_ recognizer: UIGestureRecognizer) { if recognizer.state == .ended { model.cameraMoves += 1 } }
+
     @objc private func wheeled(_ recognizer: UIPanGestureRecognizer) {
+        cameraMoved(recognizer)
         let t = recognizer.translation(in: self)
         recognizer.setTranslation(.zero, in: self)
         guard t.y != 0 else { return }
@@ -522,17 +527,18 @@ final class ViewportUIView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
         case .move, .handle:
             if cancelled { document.liveTransforms = [:] }
             else {
-                var label = "移动", drop = false
+                var label = loc("移动"), drop = false
                 if case .handle(let handle, _, _, _) = drag {
                     switch handle {
-                    case .rotate(let axis): label = "旋转"; drop = axis != 2
-                    case .resize, .stretch: label = "缩放"
+                    case .rotate(let axis): label = loc("旋转"); drop = axis != 2
+                    case .resize, .stretch: label = loc("缩放")
                     case .move: break
                     }
                 }
                 document.commitPreview(label: label, drop: drop)
             }
-        default: break
+        case .orbit, .pan: if !cancelled { model.cameraMoves += 1 }
+        case .none: break
         }
         drag = .none
         activeHandle = nil

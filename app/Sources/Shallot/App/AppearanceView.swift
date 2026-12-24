@@ -3,6 +3,7 @@ import SwiftUI
 struct AppearanceView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         @Bindable var appearance = app.appearance
@@ -24,8 +25,15 @@ struct AppearanceView: View {
                     if let problem = appearance.problem { Text(problem).foregroundStyle(.red) }
                     else { Text("换图标时系统会弹出一条提示。") }
                 }
+                Section {
+                    LabeledContent("语言") {
+                        Button(Locale(identifier: Language.current).localizedString(forIdentifier: Language.current) ?? Language.current) {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                    }
+                } footer: { Text("跟随系统语言。点一下可以到系统设置里为 \(Brand.name) 单独选择。") }
             }
-            .navigationTitle("外观").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("外观和语言").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         }
     }

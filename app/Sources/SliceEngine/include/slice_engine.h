@@ -39,12 +39,21 @@ typedef void (*bs_progress_fn)(void *context, int32_t percent, const char *messa
 
 /* ---- library ------------------------------------------------------------ */
 
+/* Looks up a text of the engine itself, which is written in Chinese, in the tables of
+ * the app. Returns a malloc'ed string, or NULL to keep the text. Any thread. */
+typedef char *(*bs_text_fn)(const char *text);
+
 /* Loads the official system presets, the user presets and the translations.
- * resources_dir: contains profiles/BBL.json, profiles/BBL/, i18n/zh_CN.json, ...
+ * resources_dir: contains profiles/BBL.json, profiles/BBL/, i18n/<language>.json, ...
  * data_dir:      writable; user presets and the last selections live here.
+ * language:      for texts of Bambu Studio: settings, slicer messages. English if unknown.
+ * text:          for texts of the engine itself, may be NULL.
  * Slow (thousands of JSON files): call once, off the main thread. */
-int32_t bs_library_open(const char *resources_dir, const char *data_dir,
-                        const char *temporary_dir, char **out_error);
+int32_t bs_library_open(const char *resources_dir, const char *data_dir, const char *temporary_dir,
+                        const char *language, bs_text_fn text, char **out_error);
+
+/* A text of Bambu Studio in the language of the library. */
+char *bs_library_text(const char *english);
 
 /* Metadata of every slicing option (label, type, limits, enum values, ...). */
 char *bs_library_option_schema(void);

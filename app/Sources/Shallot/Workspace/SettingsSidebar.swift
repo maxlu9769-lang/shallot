@@ -136,7 +136,7 @@ private struct PrinterRows: View {
                     }
                 }
             } label: {
-                PanelRow(title: presets.bedTypes.first { $0.value == presets.bedType }?.label ?? "打印板", symbol: "square.grid.3x3") { EmptyView() }
+                PanelRow(title: presets.bedTypes.first { $0.value == presets.bedType }?.label ?? loc("打印板"), symbol: "square.grid.3x3") { EmptyView() }
             }
             .menuOrder(.fixed)
         }
@@ -235,7 +235,7 @@ private struct ProcessRows: View {
                 .accessibilityLabel("工艺，\(process.label)")
                 if process.dirty {
                     Menu("管理修改", systemImage: "ellipsis") {
-                        Button("另存为预设…", systemImage: "square.and.arrow.down") { name = process.label + " 自定义"; isNaming = true }
+                        Button("另存为预设…", systemImage: "square.and.arrow.down") { name = loc("\(process.label) 自定义"); isNaming = true }
                         if process.user { Button("保存到当前预设", systemImage: "checkmark") { document.savePreset("process", name: process.name) } }
                         Button("放弃全部修改", systemImage: "arrow.uturn.backward", role: .destructive) { document.run("preset.discard", ["type": "process"]) }
                     }
@@ -264,22 +264,35 @@ private struct PageTitles: View {
     @Binding var selection: String
 
     var body: some View {
-        HStack(spacing: 0) {
+        // Evenly spread where the language is short enough, otherwise scrolled sideways.
+        ViewThatFits(in: .horizontal) {
+            titles(spacing: 10).padding(.horizontal, 12)
+            ScrollViewReader { reader in
+                ScrollView(.horizontal) { titles(spacing: 18).padding(.horizontal, 18) }
+                    .scrollIndicators(.hidden)
+                    .onChange(of: selection, initial: true) { withAnimation(.snappy) { reader.scrollTo(selection, anchor: .center) } }
+            }
+        }
+        Divider()
+    }
+
+    private func titles(spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
             ForEach(pages) { page in
                 Button { withAnimation(.snappy) { selection = page.title } } label: {
                     Text(page.title)
                         .font(.subheadline.weight(selection == page.title ? .semibold : .regular))
                         .foregroundStyle(selection == page.title ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                        .lineLimit(1).fixedSize()
                         .frame(maxWidth: .infinity, minHeight: 40)
                         .overlay(alignment: .bottom) { if selection == page.title { Capsule().fill(.tint).frame(width: 22, height: 3) } }
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selection == page.title ? .isSelected : [])
+                .id(page.title)
             }
         }
-        .padding(.horizontal, 12)
-        Divider()
     }
 }
 
@@ -382,7 +395,7 @@ struct OptionRow: View {
                 write(NumberField.text(next, 4) + (percent ? "%" : ""))
             }
         case .string, .points, .other:
-            Button(text.isEmpty ? "未设置" : text.replacing("\\n", with: " ")) { isEditingText = true }
+            Button(text.isEmpty ? loc("未设置") : text.replacing("\\n", with: " ")) { isEditingText = true }
                 .buttonStyle(.bordered).buttonBorderShape(.capsule).lineLimit(1).frame(maxWidth: 170, alignment: .trailing)
                 .sheet(isPresented: $isEditingText) { TextOptionEditor(title: info.label, initial: text, isCode: info.multiline || key.hasSuffix("gcode"), commit: write) }
         }

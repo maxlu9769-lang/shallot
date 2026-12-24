@@ -2,17 +2,11 @@ import SwiftUI
 
 /// All official printers with their nozzle sizes.
 struct PrinterPicker: View {
-    @Environment(SliceDocument.self) private var document
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 16)], spacing: 16) {
-                    ForEach(document.printers) { printer in card(printer) }
-                }
-                .padding()
-            }
+            ScrollView { PrinterGrid().padding() }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("选择打印机").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -23,6 +17,17 @@ struct PrinterPicker: View {
             }
         }
         .presentationSizing(.page)
+    }
+}
+
+struct PrinterGrid: View {
+    @Environment(SliceDocument.self) private var document
+
+    var body: some View {
+        if document.printers.isEmpty { ProgressView().frame(maxWidth: .infinity, minHeight: 240) }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 16)], spacing: 16) {
+            ForEach(document.printers) { printer in card(printer) }
+        }
     }
 
     private func card(_ printer: PrinterModelItem) -> some View {
@@ -49,6 +54,12 @@ struct PrinterPicker: View {
         .frame(maxWidth: .infinity, minHeight: 220)
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
         .overlay { if selected { RoundedRectangle(cornerRadius: 20).strokeBorder(.tint, lineWidth: 2.5) } }
+        // The card stands for the nozzle nearly every printer comes with.
+        .contentShape(.rect(cornerRadius: 20))
+        .onTapGesture {
+            guard !selected, let variant = printer.variants.first(where: { $0.nozzle == "0.4" }) ?? printer.variants.first else { return }
+            document.selectPreset("printer", variant.name)
+        }
     }
 }
 
@@ -63,7 +74,7 @@ private struct PrinterSettings: View {
         List {
             Section {
                 ForEach(document.layout.printer) { page in
-                    let title = page.title.isEmpty ? "挤出机" : page.title
+                    let title = page.title.isEmpty ? loc("挤出机") : page.title
                     NavigationLink(title) {
                         SettingsPage(groups: page.groups, scope: "printer")
                             .background(Color(.systemGroupedBackground))
@@ -73,7 +84,7 @@ private struct PrinterSettings: View {
             } header: { Text(printer.label) } footer: { Text("这些参数决定机器怎么运动。改错起始或结束 G-code 可能损坏打印机。") }
             if printer.dirty {
                 Section {
-                    Button("另存为预设") { name = printer.label + " 自定义"; isNaming = true }
+                    Button("另存为预设") { name = loc("\(printer.label) 自定义"); isNaming = true }
                     Button("放弃修改", role: .destructive) { document.run("preset.discard", ["type": "printer"]) }
                 }
             }
@@ -93,7 +104,6 @@ struct FilamentEditor: View {
     @Environment(\.dismiss) private var dismiss
     let slot: Int
 
-    @State private var page = "耗材"
     @State private var isNaming = false
     @State private var name = ""
 
@@ -123,7 +133,7 @@ struct FilamentEditor: View {
                     }
                     if filament.dirty == true {
                         Section {
-                            Button("另存为预设") { name = filament.label + " 自定义"; isNaming = true }
+                            Button("另存为预设") { name = loc("\(filament.label) 自定义"); isNaming = true }
                             Button("放弃修改", role: .destructive) { document.run("preset.discard", ["type": "filament"]) }
                         }
                     }
@@ -151,8 +161,8 @@ private struct FilamentPresetList: View {
         let presets = document.presets("filament").filter { search.isEmpty || $0.label.localizedCaseInsensitiveContains(search) || $0.filamentType?.localizedCaseInsensitiveContains(search) == true }
         let current = document.state.presets.filaments.first { $0.slot == slot }?.preset
         List {
-            section("我的预设", presets.filter { !$0.system }, current)
-            let vendors = Dictionary(grouping: presets.filter(\.system)) { $0.vendor ?? "其他" }
+            section(loc("我的预设"), presets.filter { !$0.system }, current)
+            let vendors = Dictionary(grouping: presets.filter(\.system)) { $0.vendor ?? loc("其他") }
             ForEach(vendors.keys.sorted { ($0 == "Bambu Lab" ? "" : $0) < ($1 == "Bambu Lab" ? "" : $1) }, id: \.self) { vendor in
                 section(vendor, vendors[vendor] ?? [], current)
             }

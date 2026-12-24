@@ -22,7 +22,7 @@ int main(int argc, char **argv)
     if (argc < 3) return 2;
     char *error = nullptr;
     double start = now();
-    int code = bs_library_open(argv[1], argv[2], (std::string(argv[2]) + "/tmp").c_str(), &error);
+    int code = bs_library_open(argv[1], argv[2], (std::string(argv[2]) + "/tmp").c_str(), std::getenv("BS_LANGUAGE") ? std::getenv("BS_LANGUAGE") : "zh-Hans", nullptr, &error);
     std::printf("library rc=%d %.2fs %s\n", code, now() - start, take(error).c_str());
     if (code != BS_OK) return 1;
     bs_session *session = bs_session_create();

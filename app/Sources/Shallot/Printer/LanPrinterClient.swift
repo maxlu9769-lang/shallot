@@ -18,9 +18,9 @@ struct AmsSlot: Codable, Equatable, Identifiable {
     /// The printer also reports empty slots, without material and colour.
     var isEmpty: Bool { material.isEmpty && color.isEmpty }
     var remainingText: String { remaining < 0 ? "—" : "\(remaining)%" }
-    var materialText: String { isEmpty ? "空槽" : material }
+    var materialText: String { isEmpty ? loc("空槽") : material }
     var trayLabel: String {
-        "AMS \(unit + 1) · 槽 \(id + 1)"
+        loc("AMS \(unit + 1) · 槽 \(id + 1)")
     }
 }
 
@@ -101,7 +101,7 @@ final class LanPrinterClient {
         self.snapshot.serial = serial
     }
 
-    static let wrongCode = "访问码不正确"
+    static let wrongCode = loc("访问码不正确")
     private var lastReceived = Date()
 
     // MARK: - Lifecycle
@@ -320,7 +320,7 @@ final class LanPrinterClient {
             guard let self else { return }
             // Every ping is answered; silence means that the other side is gone.
             if Date().timeIntervalSince(self.lastReceived) > 75 {
-                self.setState(.failed("连接中断"))
+                self.setState(.failed(loc("连接中断")))
                 self.stop()
                 return
             }
@@ -373,7 +373,7 @@ final class LanPrinterClient {
                 return
             }
             guard !isComplete else {
-                self.setState(.failed("打印机断开了连接"))
+                self.setState(.failed(loc("打印机断开了连接")))
                 self.stop()
                 return
             }
@@ -535,10 +535,10 @@ final class LanPrinterClient {
 
     private static func reason(_ error: NWError) -> String {
         switch error {
-        case .dns: "找不到这个地址，请检查 IP 地址"
-        case .posix(.ECONNREFUSED): "这个地址上没有打印机，请检查 IP 地址"
+        case .dns: loc("找不到这个地址，请检查 IP 地址")
+        case .posix(.ECONNREFUSED): loc("这个地址上没有打印机，请检查 IP 地址")
         case .posix(.ETIMEDOUT), .posix(.EHOSTUNREACH), .posix(.EHOSTDOWN), .posix(.ENETUNREACH), .posix(.ENETDOWN):
-            "打印机没有回应，请确认它已开机，并且和 iPad 在同一个网络"
+            loc("打印机没有回应，请确认它已开机，并且和 iPad 在同一个网络")
         default: error.localizedDescription
         }
     }

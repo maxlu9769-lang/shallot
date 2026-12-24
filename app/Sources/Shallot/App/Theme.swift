@@ -10,12 +10,12 @@ enum Theme: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .purple: "红葱紫"
-        case .green: "葱叶绿"
-        case .blue: "海蓝"
-        case .orange: "暖橙"
-        case .pink: "玫红"
-        case .graphite: "石墨"
+        case .purple: loc("红葱紫")
+        case .green: loc("葱叶绿")
+        case .blue: loc("海蓝")
+        case .orange: loc("暖橙")
+        case .pink: loc("玫红")
+        case .graphite: loc("石墨")
         }
     }
 
@@ -71,7 +71,7 @@ final class Appearance {
         problem = nil
         Task {
             do { try await UIApplication.shared.setAlternateIconName(icon.iconName) }
-            catch { self.icon = old; problem = "图标没有换成：\(error.localizedDescription)" }
+            catch { self.icon = old; problem = loc("图标没有换成：\(error.localizedDescription)") }
         }
     }
 }

@@ -24,6 +24,27 @@ final class AppModel {
     var showsAppearance = false
     var newName = ""
 
+    // MARK: Help
+
+    let tour = Tour()
+    var showsControls = false
+    var showsWelcome = !UserDefaults.standard.bool(forKey: "welcome.seen") {
+        didSet { if !showsWelcome { UserDefaults.standard.set(true, forKey: "welcome.seen") } }
+    }
+
+    /// Opens the example model in a project of its own and leads through it.
+    func startTour() {
+        page = .workspace
+        Task {
+            await autosave()
+            document.newProject()
+            guard let example = Bundle.main.url(forResource: "Example", withExtension: "stl"), await document.open(example, asProject: false) else { return }
+            document.run("title", ["value": loc("示例")])
+            document.selection = [] // the first step is to select it
+            withAnimation { tour.start(self) }
+        }
+    }
+
     func printCurrentPlate() {
         guard document.state.plate.validSlice != nil else { return }
         page = .workspace
@@ -54,7 +75,7 @@ final class AppModel {
         let accepted = urls.filter { Self.modelExtensions.contains($0.pathExtension.lowercased()) }
         let rejected = urls.filter { !accepted.contains($0) }
         if !rejected.isEmpty {
-            document.say("不支持「\(rejected.map(\.lastPathComponent).joined(separator: "、"))」，可以打开 STL、OBJ 和 3MF", .warning)
+            document.say("不支持「\(rejected.map(\.lastPathComponent).formatted(.list(type: .and, width: .narrow)))」，可以打开 STL、OBJ 和 3MF", .warning)
         }
         guard !accepted.isEmpty else { return }
         page = .workspace
@@ -204,15 +225,21 @@ struct ProjectFile: Identifiable, Equatable {
     var name: String { url.deletingPathExtension().lastPathComponent }
 }
 
-/// Projects live in Documents/项目, visible in the Files app.
+/// Projects live in their own folder in Documents, visible in the Files app.
 @Observable
 @MainActor
 final class ProjectLibrary {
     private(set) var projects: [ProjectFile] = []
     @ObservationIgnored private var pictures: [String: UIImage] = [:]
 
+    /// Named in the language of the first launch and kept when the language changes.
     private var folder: URL {
-        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("项目", isDirectory: true)
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let stored = UserDefaults.standard.string(forKey: "projects.folder")
+        // Before there were several languages it was always this one.
+        let name = stored ?? (FileManager.default.fileExists(atPath: documents.appendingPathComponent("项目").path) ? "项目" : loc("项目"))
+        if stored == nil { UserDefaults.standard.set(name, forKey: "projects.folder") }
+        let url = documents.appendingPathComponent(name, isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
@@ -227,7 +254,7 @@ final class ProjectLibrary {
 
     static func fileName(_ title: String) -> String {
         let name = title.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>")).joined(separator: "_").trimmingCharacters(in: .whitespaces)
-        return name.isEmpty ? "未命名" : name
+        return name.isEmpty ? loc("未命名") : name
     }
 
     func freeURL(_ name: String) -> URL {
@@ -278,7 +305,7 @@ final class ProjectLibrary {
     }
 
     func duplicate(_ project: ProjectFile) {
-        try? FileManager.default.copyItem(at: project.url, to: freeURL(project.name + " 副本"))
+        try? FileManager.default.copyItem(at: project.url, to: freeURL(loc("\(project.name) 副本")))
         reload()
     }
 }

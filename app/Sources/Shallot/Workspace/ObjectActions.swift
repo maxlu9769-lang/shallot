@@ -21,50 +21,50 @@ enum ObjectActions {
         guard let first = selected.first else { return emptyGroups(document) }
         let single = selected.count == 1
         var groups: [[ObjectAction]] = [[
-            ObjectAction(title: "复制", symbol: "plus.square.on.square") { document.duplicateSelection() },
-            ObjectAction(title: "复制多份", symbol: "square.grid.3x3", children: [2, 4, 9, 19].map { count in
-                ObjectAction(title: "\(count) 份", symbol: "number") { document.duplicateSelection(count: count) }
+            ObjectAction(title: loc("复制"), symbol: "plus.square.on.square") { document.duplicateSelection() },
+            ObjectAction(title: loc("复制多份"), symbol: "square.grid.3x3", children: [2, 4, 9, 19].map { count in
+                ObjectAction(title: loc("\(count) 份"), symbol: "number") { document.duplicateSelection(count: count) }
             }),
-            ObjectAction(title: "放到盘中心", symbol: "scope") { document.onSelection("center") },
+            ObjectAction(title: loc("放到盘中心"), symbol: "scope") { document.onSelection("center") },
         ]]
         groups.append([
-            ObjectAction(title: "自动朝向", symbol: "wand.and.sparkles") { document.onSelection("orient") },
-            ObjectAction(title: "选择底面", symbol: "square.3.layers.3d.bottom.filled") { document.tool = .layFlat },
-            ObjectAction(title: "镜像", symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right", children: [("X", "x"), ("Y", "y"), ("Z", "z")].map { name, axis in
-                ObjectAction(title: "沿 \(name) 轴", symbol: "arrow.left.and.right") { document.onSelection("mirror", ["axis": axis]) }
+            ObjectAction(title: loc("自动朝向"), symbol: "wand.and.sparkles") { document.onSelection("orient") },
+            ObjectAction(title: loc("选择底面"), symbol: "square.3.layers.3d.bottom.filled") { document.tool = .layFlat },
+            ObjectAction(title: loc("镜像"), symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right", children: [("X", "x"), ("Y", "y"), ("Z", "z")].map { name, axis in
+                ObjectAction(title: loc("沿 \(name) 轴"), symbol: "arrow.left.and.right") { document.onSelection("mirror", ["axis": axis]) }
             }),
         ])
         var assign: [ObjectAction] = []
         if document.state.presets.filaments.count > 1 {
-            assign.append(ObjectAction(title: "耗材", symbol: "circle.lefthalf.filled", children: document.state.presets.filaments.map { filament in
+            assign.append(ObjectAction(title: loc("耗材"), symbol: "circle.lefthalf.filled", children: document.state.presets.filaments.map { filament in
                 ObjectAction(title: "\(filament.slot + 1) · \(filament.label)", symbol: "circle.fill", checked: single && first.object.extruder == filament.slot + 1) {
                     document.run("extruder", ["targets": selected.map(\.object.id), "slot": filament.slot + 1])
                 }
             }))
         }
         if document.state.plates.count > 1 {
-            assign.append(ObjectAction(title: "移到盘", symbol: "rectangle.stack", children: document.state.plates.map { plate in
+            assign.append(ObjectAction(title: loc("移到盘"), symbol: "rectangle.stack", children: document.state.plates.map { plate in
                 ObjectAction(title: plate.title, symbol: "square", checked: plate.index == first.instance.plate) { document.onSelection("plate.move", ["index": plate.index]) }
             }))
         }
         if single {
-            assign.append(ObjectAction(title: "拆分", symbol: "square.split.2x1", children: [
-                ObjectAction(title: "拆成多个对象", symbol: "square.on.square") { document.run("split", ["id": first.object.id]) },
-                ObjectAction(title: "拆成多个零件", symbol: "puzzlepiece") { document.run("split", ["id": first.object.id, "parts": true]) },
+            assign.append(ObjectAction(title: loc("拆分"), symbol: "square.split.2x1", children: [
+                ObjectAction(title: loc("拆成多个对象"), symbol: "square.on.square") { document.run("split", ["id": first.object.id]) },
+                ObjectAction(title: loc("拆成多个零件"), symbol: "puzzlepiece") { document.run("split", ["id": first.object.id, "parts": true]) },
             ]))
         }
-        assign.append(ObjectAction(title: first.instance.printable ? "不打印" : "打印", symbol: first.instance.printable ? "eye.slash" : "eye") {
+        assign.append(ObjectAction(title: first.instance.printable ? loc("不打印") : loc("打印"), symbol: first.instance.printable ? "eye.slash" : "eye") {
             document.onSelection("printable", ["value": !first.instance.printable])
         })
         groups.append(assign)
-        groups.append([ObjectAction(title: "删除", symbol: "trash", destructive: true) { document.deleteSelection() }])
+        groups.append([ObjectAction(title: loc("删除"), symbol: "trash", destructive: true) { document.deleteSelection() }])
         return groups
     }
 
     private static func emptyGroups(_ document: SliceDocument) -> [[ObjectAction]] {
         [[
-            ObjectAction(title: "全选", symbol: "checkmark.circle") { document.selectAll() },
-            ObjectAction(title: "自动摆放", symbol: "square.grid.2x2") { document.arrange() },
+            ObjectAction(title: loc("全选"), symbol: "checkmark.circle") { document.selectAll() },
+            ObjectAction(title: loc("自动摆放"), symbol: "square.grid.2x2") { document.arrange() },
         ]]
     }
 

@@ -38,7 +38,7 @@ struct ResultSidebar: View {
                     }
                 }
                 Section("显示") {
-                    Picker("颜色", selection: $document.pathColour) { ForEach(PathColour.allCases) { Text($0.rawValue).tag($0) } }
+                    Picker("颜色", selection: $document.pathColour) { ForEach(PathColour.allCases) { Text($0.title).tag($0) } }
                     Toggle("空驶路线", isOn: $document.showsTravel)
                     if document.pathColour != .role, document.pathColour != .filament { ScaleLegend(scheme: document.pathColour) }
                 }
@@ -74,11 +74,11 @@ struct ResultSidebar: View {
 
     static func duration(_ seconds: Double) -> String {
         let total = Int(seconds.rounded())
-        if total >= 86400 { return "\(total / 86400)天\(total % 86400 / 3600)小时" }
-        if total >= 3600 { return "\(total / 3600)小时\(total % 3600 / 60)分" }
-        if total >= 60, total % 60 == 0 { return "\(total / 60)分钟" } // the printer reports whole minutes
-        if total >= 60 { return "\(total / 60)分\(total % 60)秒" }
-        return "\(total)秒"
+        if total >= 86400 { return loc("\(total / 86400)天\(total % 86400 / 3600)小时") }
+        if total >= 3600 { return loc("\(total / 3600)小时\(total % 3600 / 60)分") }
+        if total >= 60, total % 60 == 0 { return loc("\(total / 60)分钟") } // the printer reports whole minutes
+        if total >= 60 { return loc("\(total / 60)分\(total % 60)秒") }
+        return loc("\(total)秒")
     }
 }
 
@@ -191,7 +191,8 @@ struct MoveSlider: View {
             .labelStyle(.iconOnly).buttonStyle(.borderless).font(.title3).frame(width: 34)
             .keyboardShortcut(.space, modifiers: [])
             Slider(value: $document.layerFraction, in: 0...1)
-            Text(verbatim: "第 \(document.layer + 1) 层 \(Int(document.layerFraction * 100))%").font(.footnote).monospacedDigit().foregroundStyle(.secondary).frame(width: 110, alignment: .trailing)
+            Text("第 \(document.layer + 1) 层 \(Int(document.layerFraction * 100))%").font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                .lineLimit(1).fixedSize().frame(minWidth: 110, alignment: .trailing)
         }
         .padding(.horizontal, 18)
         .frame(width: 460, height: 52)

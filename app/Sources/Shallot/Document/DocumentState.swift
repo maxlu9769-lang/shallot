@@ -47,7 +47,7 @@ struct PlateInfo: Decodable, Equatable, Identifiable {
     var slice: SliceInfo?
 
     var id: Int { index }
-    var title: String { name.isEmpty ? "盘 \(index + 1)" : name }
+    var title: String { name.isEmpty ? loc("盘 \(index + 1)") : name }
     var offset: SIMD3<Double> { SIMD3(origin[0], origin[1], 0) }
     /// A slice that still matches the models and settings.
     var validSlice: SliceInfo? { slice?.valid == true ? slice : nil }
@@ -308,6 +308,22 @@ struct SettingsLayout: Decodable, Equatable {
     var print: [Page] = []
     var filament: [Page] = []
     var printer: [Page] = []
+
+    /// The file has the English titles of the source.
+    mutating func translate(_ text: (String) -> String) {
+        func translated(_ pages: [Page]) -> [Page] {
+            pages.map { page in
+                var page = page
+                page.title = text(page.title)
+                for g in page.groups.indices {
+                    page.groups[g].title = text(page.groups[g].title)
+                    for l in page.groups[g].lines.indices { page.groups[g].lines[l].title = page.groups[g].lines[l].title.map(text) }
+                }
+                return page
+            }
+        }
+        print = translated(print); filament = translated(filament); printer = translated(printer)
+    }
 }
 
 enum PaintLayer: Int, CaseIterable, Identifiable {

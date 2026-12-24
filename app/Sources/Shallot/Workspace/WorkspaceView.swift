@@ -27,7 +27,7 @@ struct WorkspaceView: View {
         .alert("放弃未保存的修改？", isPresented: Binding(get: { document.question != nil }, set: { if !$0 { document.question = nil } }), presenting: document.question) { question in
             Button("放弃并继续", role: .destructive) { question.retry() }
             Button("取消", role: .cancel) {}
-        } message: { Text($0.message + "。可以先在左侧「工艺」或耗材里另存为预设。") }
+        } message: { Text("\($0.message)。可以先在左侧「工艺」或耗材里另存为预设。") }
         .background { shortcuts }
     }
 
@@ -43,7 +43,7 @@ struct WorkspaceView: View {
                 .onChange(of: document.state.source) { document.selection = []; viewport.requestedView = .perspective }
         }
         .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
-        .overlay(alignment: .top) { NoticeBanner().padding(.top, 8).padding(.leading, freeLeading) }
+        .overlay(alignment: .top) { VStack(spacing: 10) { TourCard(); NoticeBanner() }.padding(.top, 8).padding(.leading, freeLeading).padding(.trailing, 90) }
         .overlay(alignment: .bottom) { bottomControls.padding(.bottom, 12).padding(.leading, freeLeading) }
         .overlay(alignment: .bottomLeading) { PlateStrip().padding(12).padding(.leading, freeLeading) }
         .overlay(alignment: .trailing) {
@@ -135,7 +135,7 @@ struct WorkspaceView: View {
             Button("重做", systemImage: "arrow.uturn.forward") { document.redo() }.disabled(document.state.redo == nil || document.mode == .preview).tint(.primary)
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Menu("项目", systemImage: "doc") {
+            Menu("当前项目", systemImage: "doc") {
                 Section(document.state.title) {
                     Button("新建", systemImage: "doc.badge.plus") { app.newProject() }
                     Button("打开…", systemImage: "folder") { app.openProject() }
@@ -156,7 +156,7 @@ struct WorkspaceView: View {
                 Text("预览").tag(WorkspaceMode.preview)
             }
             .pickerStyle(.segmented)
-            .frame(width: 140)
+            .frame(minWidth: 140).fixedSize()
             .disabled(document.slicing != nil)
         }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)

@@ -9,7 +9,7 @@ enum EditTool: String, CaseIterable, Identifiable {
     case move, rotate, scale, layFlat, paint
     var id: String { rawValue }
 
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
         case .move: "移动"
         case .rotate: "旋转"
@@ -112,7 +112,7 @@ final class SliceDocument {
 
     func start() async {
         guard engine == nil else { return }
-        loading = "正在载入预设"
+        loading = loc("正在载入预设")
         do {
             try await EngineLibrary.open()
             engine = try EngineSession()
@@ -144,8 +144,10 @@ final class SliceDocument {
         if mode == .preview, slicing == nil, state.plate.validSlice == nil { mode = .model }
     }
 
-    func say(_ text: String, _ kind: Notice.Kind = .info) { notice = Notice(kind: kind, text: text) }
-    func report(_ error: Error) { say(error.localizedDescription, .error) }
+    func say(_ text: String.LocalizationValue, _ kind: Notice.Kind = .info) { notice = Notice(kind: kind, text: loc(text)) }
+    /// For texts that are in the right language already.
+    func say(verbatim text: String, _ kind: Notice.Kind = .info) { notice = Notice(kind: kind, text: text) }
+    func report(_ error: Error) { say(verbatim: error.localizedDescription, .error) }
 
     @discardableResult
     func run(_ op: String, _ arguments: [String: Any] = [:]) -> [String: Any]? {
@@ -181,7 +183,7 @@ final class SliceDocument {
     func open(_ url: URL, asProject: Bool) async -> Bool {
         guard let engine else { return false }
         if asProject { cancelSlice() }
-        loading = "正在打开 \(url.lastPathComponent)"
+        loading = loc("正在打开 \(url.lastPathComponent)")
         defer { loading = nil }
         do {
             let report = try await engine.open(url, asProject: asProject) { _, _ in }
@@ -208,7 +210,7 @@ final class SliceDocument {
         else if report.converted == "inches" { say("模型尺寸很小，已按英寸换算为毫米") }
         else if report.converted == "meters" { say("模型尺寸很小，已按米换算为毫米") }
         else if report.customKind != nil {
-            let names = (report.customItems ?? []).prefix(3).joined(separator: "、")
+            let names = (report.customItems ?? []).prefix(3).formatted(.list(type: .and, width: .narrow))
             say("这个项目带有自定义的 G-code 或预设（\(names)），打印前请确认来源可信", .warning)
         }
     }
@@ -221,7 +223,7 @@ final class SliceDocument {
     }
 
     func exportPrint(plate: Int, to url: URL) async throws {
-        guard let engine else { throw EngineError(message: "引擎没有就绪") }
+        guard let engine else { throw EngineError(message: loc("引擎没有就绪")) }
         updateThumbnails(only: plate)
         try await engine.exportPrint(plate: plate, to: url)
     }
@@ -293,17 +295,17 @@ final class SliceDocument {
         liveTransforms = [:]
     }
 
-    func move(by delta: SIMD3<Double>) { transformSelection(.translation(delta), label: "移动") }
+    func move(by delta: SIMD3<Double>) { transformSelection(.translation(delta), label: loc("移动")) }
 
     func rotate(_ degrees: Double, axis: SIMD3<Double>) {
         guard let center = selectionBounds?.center else { return }
-        transformSelection(.about(center, .rotation(degrees * .pi / 180, axis: axis)), label: "旋转", drop: axis.z == 0)
+        transformSelection(.about(center, .rotation(degrees * .pi / 180, axis: axis)), label: loc("旋转"), drop: axis.z == 0)
     }
 
     /// Scales around the middle of the footprint, so the object stays on the bed.
     func scale(by factor: SIMD3<Double>) {
         guard let box = selectionBounds, factor.min() > 0 else { return }
-        transformSelection(.about(SIMD3(box.center.x, box.center.y, box.min.z), .scale(factor)), label: "缩放")
+        transformSelection(.about(SIMD3(box.center.x, box.center.y, box.min.z), .scale(factor)), label: loc("缩放"))
     }
 
     /// Back to the size in the file; position on the plate and rotation stay.
@@ -317,7 +319,7 @@ final class SliceDocument {
             let pivot = SIMD3(box.center.x, box.center.y, box.min.z)
             return ["id": entry.instance.id, "matrix": (.about(pivot, new * old.inverse) * entry.instance.transform).columnMajor]
         }
-        run("transform", ["items": items, "label": "恢复原始大小", "drop": true])
+        run("transform", ["items": items, "label": loc("恢复原始大小"), "drop": true])
     }
 
     func deleteSelection() {
@@ -413,7 +415,7 @@ final class SliceDocument {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("slices", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent("plate_\(plate + 1)_\(UUID().uuidString.prefix(6)).gcode")
-        slicing = SliceProgress(plate: plate, percent: 0, text: "准备切片")
+        slicing = SliceProgress(plate: plate, percent: 0, text: loc("准备切片"))
         updateThumbnails(only: plate)
         Task {
             do {
@@ -431,7 +433,7 @@ final class SliceDocument {
                 // after that the choice made in the preview stays.
                 if result.filaments.count > 1, !hasShownFilaments { pathColour = .filament; hasShownFilaments = true }
                 mode = .preview
-                if let warning = result.warnings.first { say(warning, .warning) }
+                if let warning = result.warnings.first { say(verbatim: warning, .warning) }
             } catch {
                 slicing = nil
                 refresh()
@@ -502,8 +504,21 @@ final class SliceDocument {
 }
 
 /// What the preview colours show.
-enum PathColour: String, CaseIterable, Identifiable {
-    case role = "线型", filament = "耗材", speed = "速度", height = "层高", width = "线宽"
-    case flow = "体积流量", fan = "风扇", temperature = "温度", layerTime = "层时间"
-    var id: String { rawValue }
+enum PathColour: CaseIterable, Identifiable {
+    case role, filament, speed, height, width, flow, fan, temperature, layerTime
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .role: "线型"
+        case .filament: "耗材"
+        case .speed: "速度"
+        case .height: "层高"
+        case .width: "线宽"
+        case .flow: "体积流量"
+        case .fan: "风扇"
+        case .temperature: "温度"
+        case .layerTime: "层时间"
+        }
+    }
 }

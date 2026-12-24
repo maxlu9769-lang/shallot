@@ -52,7 +52,7 @@ struct SelectionBar: View {
 }
 
 struct BarLabel: View {
-    var title: String
+    var title: LocalizedStringKey
     var symbol: String
     var isOn = false
 
@@ -69,13 +69,13 @@ struct BarLabel: View {
 }
 
 struct BarButton: View {
-    var title: String
+    var title: LocalizedStringKey
     var symbol: String
     var isOn = false
     var role: ButtonRole?
     var action: () -> Void
 
-    init(_ title: String, _ symbol: String, isOn: Bool = false, role: ButtonRole? = nil, action: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, _ symbol: String, isOn: Bool = false, role: ButtonRole? = nil, action: @escaping () -> Void) {
         self.title = title; self.symbol = symbol; self.isOn = isOn; self.role = role; self.action = action
     }
 
@@ -229,7 +229,7 @@ private struct PaintControls: View {
             let filaments = document.state.presets.filaments
             HStack(spacing: 6) {
                 ForEach(filaments) { filament in
-                    brush(filament.slot + 1, filament.label) { FilamentSwatch(colour: filament.colour, number: filament.slot + 1, size: 28) }
+                    brush(filament.slot + 1, "\(filament.label)") { FilamentSwatch(colour: filament.colour, number: filament.slot + 1, size: 28) }
                 }
                 if filaments.count < 2 {
                     Button("添加耗材", systemImage: "plus") {
@@ -249,7 +249,7 @@ private struct PaintControls: View {
         }
     }
 
-    private func brush(_ state: Int, _ title: String, @ViewBuilder icon: () -> some View) -> some View {
+    private func brush(_ state: Int, _ title: LocalizedStringKey, @ViewBuilder icon: () -> some View) -> some View {
         Button { document.brushState = state } label: {
             icon().padding(4).overlay { if document.brushState == state { Circle().strokeBorder(.tint, lineWidth: 2.5) } }.contentShape(.circle)
         }

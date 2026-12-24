@@ -6,7 +6,7 @@ Shallot 把 [Bambu Studio](https://github.com/bambulab/BambuStudio) 的开源切
 
 > 独立项目，与 Bambu Lab（拓竹科技）没有关联，也未获其认可。Bambu Lab、Bambu Studio 和 MakerWorld 是各自所有者的商标，这里只用来说明兼容的设备和服务。
 
-**In English:** Shallot brings the open source slicing core of Bambu Studio to iPadOS 26 with a new interface for touch, mouse and keyboard. It slices on the device, prints to Bambu Lab printers over the local network and opens models from MakerWorld. The interface is in Chinese for now. It is an independent project, not affiliated with or endorsed by Bambu Lab. Licensed under the GNU AGPL v3.
+**In English:** Shallot brings the open source slicing core of Bambu Studio to iPadOS 26 with a new interface for touch, mouse and keyboard. It slices on the device, prints to Bambu Lab printers over the local network and opens models from MakerWorld. The interface is available in English, German, French, Spanish, Japanese, Korean and Chinese. It is an independent project, not affiliated with or endorsed by Bambu Lab. Licensed under the GNU AGPL v3.
 
 ![切片页](docs/images/prepare.png)
 ![预览](docs/images/preview.png)
@@ -20,8 +20,10 @@ Shallot 把 [Bambu Studio](https://github.com/bambulab/BambuStudio) 的开源切
 - **预览**：和编辑是同一个画面，按层查看刀路、时间和耗材用量
 - **打印**：局域网直接发送，自动匹配 AMS 料盘；型号或喷嘴不一致时拒绝发送
 - **设备页**：状态、摄像头、温度、AMS
+- **语言**：简体中文、繁體中文、English、日本語、한국어、Deutsch、Français、Español，跟随系统，也可以在系统设置里单独选
+- **入门**：首次启动有引导，还有一份用示例模型实际操作的教程
 
-还没有：云打印、账号里的预设同步、打印中途跳过对象、STEP 导入、其他界面语言。
+还没有：云打印、账号里的预设同步、打印中途跳过对象、STEP 导入。
 
 ## 安装
 
@@ -50,10 +52,21 @@ scripts/package-ipa.sh        # 未签名的 IPA
 ```sh
 core/build-deps.sh host && core/build-core.sh host
 tests/build-session.sh
-build/session-test build/resources /tmp/shallot add:tests/fixtures/cube20.stl slice:0:/tmp/cube.gcode state
+build/session-test "$PWD/build/resources" /tmp/shallot add:tests/fixtures/cube20.stl slice:0:/tmp/cube.gcode state
+tests/check-slicing.sh        # 每个样例切两次，结果必须一致
 ```
 
+升级内核后请再跑一遍带内存检查的版本：`core/build-core.sh host asan && tests/build-session.sh asan && KIND=asan tests/check-slicing.sh`。
+
 `tests/fake-printer.py` 假扮一台 P1S，用来测试连接。`simulator/` 里是 Linux 上操作 iPad 模拟器的脚本。
+
+### 翻译
+
+代码里直接写中文，中文原文就是键。其他语言在 `app/Languages/<语言>.lproj/Localizable.strings`。`scripts/check-languages.py` 会列出缺少、多余和占位符不一致的条目，构建时也会检查。切片参数和切片器消息用的是 Bambu Studio 自带的翻译，构建时从它的 `.po` 文件里取。
+
+除中文外，界面文字目前都是 AI 翻译，还没有母语者校对。欢迎指正，直接改对应的 `Localizable.strings` 就行。要加一种语言：新建一个 `.lproj` 文件夹，把 `en.lproj` 里的两个文件复制过去翻译。
+
+*Translations other than Chinese were made by AI and have not been reviewed by native speakers yet. Corrections are welcome: edit `app/Languages/<language>.lproj/Localizable.strings`, or copy `en.lproj` to add a language.*
 
 ## 结构
 
@@ -63,8 +76,10 @@ build/session-test build/resources /tmp/shallot add:tests/fixtures/cube20.stl sl
 | `app/Sources/Shallot/Document` | 文档状态 |
 | `…/Viewport` | Metal 视图：相机、手柄、拾取、模型和刀路 |
 | `…/Workspace` | 切片页 |
+| `…/Help` | 首次启动的引导、操作指南、示例教程 |
 | `…/Printer` | 局域网通信：MQTT、FTPS、摄像头 |
 | `…/MakerWorld` | 模型库 |
+| `app/Languages` | 界面翻译 |
 | `core` | 内核的补丁和构建脚本 |
 
 几点约定：

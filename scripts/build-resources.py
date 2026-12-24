@@ -5,13 +5,17 @@
 
   profiles/            official Bambu presets (machine / process / filament JSON)
   printers/, info/, flush/   per-printer data the slicing core reads
-  i18n/zh_CN.json      Chinese texts for options and slicer messages (from the .po)
+  i18n/<language>.json texts of options and slicer messages (from the .po files), for every
+                       language in app/Languages
   settings_layout.json order and grouping of the settings, parsed from Tab.cpp
 """
-import json, os, re, shutil, sys
+import json, os, pathlib, re, shutil, sys
 
 if len(sys.argv) != 3: sys.exit(__doc__)
 UP, OUT = sys.argv[1:3]
+LANGUAGES = sorted(p.stem for p in (pathlib.Path(__file__).resolve().parents[1] / "app/Languages").glob("*.lproj"))
+# Names of Bambu Studio where they differ from Apple's.
+UPSTREAM_NAME = {"zh-Hans": "zh_CN", "zh-Hant": "zh_TW", "pt-BR": "pt_BR"}
 
 
 def parse_po(path):
@@ -130,8 +134,7 @@ def main():
         "printer": [p for b in functions(source, ["void TabPrinter::build_fff()", "void TabPrinter::build_unregular_pages("]) for p in layout(b, known)],
     }
 
-    table = parse_po(os.path.join(UP, "bbl/i18n/zh_CN/BambuStudio_zh_CN.po"))
-    # The .po carries no source references, so keep what the engine and the settings pages mention.
+    # The .po files carry no source references, so keep what the engine and the settings pages mention.
     used = set()
     literal = re.compile(r'"((?:[^"\\\n]|\\.)*)"(?:\s*"((?:[^"\\\n]|\\.)*)")*')
     folders = [os.path.join(UP, "src/libslic3r")]
@@ -144,21 +147,20 @@ def main():
             text = "".join(re.findall(r'"((?:[^"\\\n]|\\.)*)"', m.group(0)))
             try: used.add(json.loads('"' + text.replace("\\'", "'") + '"', strict=False))
             except ValueError: pass
-    keep = {ident: text for ident, (text, _) in table.items() if ident in used}
-    os.makedirs(os.path.join(OUT, "i18n"), exist_ok=True)
-    json.dump(keep, open(os.path.join(OUT, "i18n", "zh_CN.json"), "w", encoding="utf-8"), ensure_ascii=False, sort_keys=True, indent=0)
+    shutil.rmtree(os.path.join(OUT, "i18n"), ignore_errors=True)
+    os.makedirs(os.path.join(OUT, "i18n"))
+    for language in LANGUAGES:
+        name = UPSTREAM_NAME.get(language, language)
+        table = parse_po(os.path.join(UP, f"bbl/i18n/{name}/BambuStudio_{name}.po"))
+        # Units stay as they are; Korean spells "mm" out, which does not fit next to a number.
+        keep = {ident: text for ident, (text, _) in table.items() if ident in used and text != ident and ident != "mm"}
+        with open(os.path.join(OUT, "i18n", language + ".json"), "w", encoding="utf-8") as f:
+            json.dump(keep, f, ensure_ascii=False, sort_keys=True, indent=0)
+        print("texts:", language, len(keep))
 
-    def translate(node):
-        if isinstance(node, dict):
-            if node.get("title"): node["title"] = table.get(node["title"], (node["title"],))[0]
-            for value in node.values(): translate(value)
-        elif isinstance(node, list):
-            for value in node: translate(value)
-    translate(result)
     json.dump(result, open(os.path.join(OUT, "settings_layout.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for name, pages in result.items():
         print(name, [(p["title"], sum(len(l["keys"]) for g in p["groups"] for l in g["lines"])) for p in pages])
-    print("translations:", len(keep))
 
 
 main()

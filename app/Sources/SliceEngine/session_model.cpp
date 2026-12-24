@@ -640,7 +640,7 @@ static void new_document(bs_session &s)
     s.plates.assign(1, Plate());
     s.current = 0;
     s.source.clear();
-    s.title = "未命名";
+    s.title = ui("未命名");
     s.undo.clear();
     s.redo.clear();
     s.selectors.clear();
@@ -663,13 +663,13 @@ static std::string open_file(bs_session &s, const std::string &path, bool as_pro
     // Parsing works on local data only; the document is locked just to swap it in.
     auto on_progress = [progress, context](int stage, int current, int total, bool &cancel) {
         (void) cancel;
-        if (progress) progress(context, std::min(95, int(100. * (stage + (total > 0 ? double(current) / total : 0.)) / IMPORT_STAGE_MAX)), "读取文件");
+        if (progress) progress(context, std::min(95, int(100. * (stage + (total > 0 ? double(current) / total : 0.)) / IMPORT_STAGE_MAX)), ui("读取文件").c_str());
     };
     LoadStrategy strategy = LoadStrategy::LoadModel | LoadStrategy::AddDefaultInstances;
     if (as_project && is_3mf) strategy = strategy | LoadStrategy::LoadConfig;
     Model loaded = Model::read_from_file(path, &config, &substitutions, strategy, &plate_data, &project_presets, &is_bambu, &version, on_progress);
-    if (loaded.objects.empty()) return "文件里没有可打印的模型";
-    if (progress) progress(context, 96, "载入到打印盘");
+    if (loaded.objects.empty()) return ui("文件里没有可打印的模型");
+    if (progress) progress(context, 96, ui("载入到打印盘").c_str());
 
     std::lock_guard<std::recursive_mutex> lock(library().mutex);
     Library &lib = library();
@@ -679,7 +679,7 @@ static std::string open_file(bs_session &s, const std::string &path, bool as_pro
         new_document(s);
         s.title = stem_of(path);
     } else {
-        push_undo(s, "添加模型");
+        push_undo(s, ui("添加模型"));
     }
 
     if (project) {
@@ -770,7 +770,7 @@ static json run_command(bs_session &s, const json &in)
     if (op == "undo" || op == "redo") {
         auto &from = op == "undo" ? s.undo : s.redo;
         auto &to   = op == "undo" ? s.redo : s.undo;
-        if (from.empty()) return refused(op == "undo" ? "没有可撤销的操作" : "没有可重做的操作");
+        if (from.empty()) return refused(op == "undo" ? ui("没有可撤销的操作") : ui("没有可重做的操作"));
         const Snapshot snapshot = from.back();
         from.pop_back();
         to.push_back(take_snapshot(s, snapshot.label));
@@ -782,7 +782,7 @@ static json run_command(bs_session &s, const json &in)
     // --- transforms
     if (op == "transform") {
         // {"items": [{"id": instance, "matrix": [16]}], "drop": bool, "label": text}
-        push_undo(s, in.value("label", std::string("变换")));
+        push_undo(s, in.value("label", ui("变换")));
         // Live dragging already moved the instances; undo must return to the start.
         if (in.contains("before"))
             for (const json &item : in.at("before"))
@@ -806,13 +806,13 @@ static json run_command(bs_session &s, const json &in)
         return out;
     }
     if (op == "drop") {
-        push_undo(s, "落到盘面");
+        push_undo(s, ui("落到盘面"));
         for (ModelInstance *instance : selected_instances(s, in)) drop_to_bed(instance);
         touch(s);
         return out;
     }
     if (op == "center") {
-        push_undo(s, "居中");
+        push_undo(s, ui("居中"));
         const std::vector<ModelInstance *> items = selected_instances(s, in);
         BoundingBoxf3 all;
         for (ModelInstance *instance : items) all.merge(instance_box(instance));
@@ -827,7 +827,7 @@ static json run_command(bs_session &s, const json &in)
         return out;
     }
     if (op == "mirror") {
-        push_undo(s, "镜像");
+        push_undo(s, ui("镜像"));
         const std::string axis = in.at("axis");
         const Vec3d flip(axis == "x" ? -1 : 1, axis == "y" ? -1 : 1, axis == "z" ? -1 : 1);
         for (ModelInstance *instance : selected_instances(s, in)) {
@@ -843,9 +843,9 @@ static json run_command(bs_session &s, const json &in)
     if (op == "lay_flat") {
         // Turns the instance so that the world-space `normal` points down.
         ModelInstance *instance = find_instance(s, in.at("id").get<uint64_t>());
-        if (!instance) return refused("模型不存在");
+        if (!instance) return refused(ui("模型不存在"));
         const std::vector<double> n = in.at("normal");
-        push_undo(s, "选择底面");
+        push_undo(s, ui("选择底面"));
         const Vec3d center = instance_box(instance).center();
         Transform3d m = Transform3d::Identity();
         m.translate(center);
@@ -857,7 +857,7 @@ static json run_command(bs_session &s, const json &in)
         return out;
     }
     if (op == "orient") {
-        push_undo(s, "自动朝向");
+        push_undo(s, ui("自动朝向"));
         for (ModelInstance *instance : selected_instances(s, in)) {
             const Vec3d before = instance_box(instance).center();
             orientation::orient(instance);
@@ -870,7 +870,7 @@ static json run_command(bs_session &s, const json &in)
         return out;
     }
     if (op == "arrange") {
-        push_undo(s, "自动摆放");
+        push_undo(s, ui("自动摆放"));
         const bool all = in.value("all", false);
         std::vector<ModelInstance *> items;
         for (ModelInstance *instance : selected_instances(s, in)) {
@@ -886,7 +886,7 @@ static json run_command(bs_session &s, const json &in)
 
     // --- objects
     if (op == "delete") {
-        push_undo(s, "删除");
+        push_undo(s, ui("删除"));
         std::set<uint64_t> ids;
         for (const json &id : in.at("ids")) ids.insert(id.get<uint64_t>());
         for (size_t i = s.model.objects.size(); i-- > 0;) {
@@ -899,7 +899,7 @@ static json run_command(bs_session &s, const json &in)
         return out;
     }
     if (op == "duplicate") {
-        push_undo(s, "复制");
+        push_undo(s, ui("复制"));
         const int copies = std::max(1, std::min(in.value("count", 1), 200));
         std::vector<ModelInstance *> added;
         int unplaced = 0;
@@ -925,19 +925,19 @@ static json run_command(bs_session &s, const json &in)
     }
     if (op == "split") {
         ModelObject *object = find_object(s, in.at("id").get<uint64_t>());
-        if (!object) return refused("模型不存在");
+        if (!object) return refused(ui("模型不存在"));
         const bool to_parts = in.value("parts", false);
-        push_undo(s, to_parts ? "拆分为零件" : "拆分为对象");
+        push_undo(s, to_parts ? ui("拆分为零件") : ui("拆分为对象"));
         if (to_parts) {
             size_t parts = 0;
             for (size_t i = object->volumes.size(); i-- > 0;)
                 if (object->volumes[i]->is_model_part()) parts += object->volumes[i]->split((unsigned int) library().presets->filament_presets.size());
             out["count"] = object->volumes.size();
-            if (object->volumes.size() < 2) { s.undo.pop_back(); return refused("这个模型只有一个部分，无法拆分"); }
+            if (object->volumes.size() < 2) { s.undo.pop_back(); return refused(ui("这个模型只有一个部分，无法拆分")); }
         } else {
             ModelObjectPtrs pieces;
             object->split(&pieces);
-            if (pieces.size() < 2) { s.undo.pop_back(); return refused("这个模型只有一个部分，无法拆分"); }
+            if (pieces.size() < 2) { s.undo.pop_back(); return refused(ui("这个模型只有一个部分，无法拆分")); }
             s.model.delete_object(object);
             out["count"] = pieces.size();
         }
@@ -946,20 +946,20 @@ static json run_command(bs_session &s, const json &in)
     }
     if (op == "rename") {
         const std::string name = in.at("name");
-        push_undo(s, "重命名");
+        push_undo(s, ui("重命名"));
         if (ModelObject *object = find_object(s, in.at("id").get<uint64_t>())) object->name = name;
         else if (ModelVolume *volume = find_volume(s, in.at("id").get<uint64_t>())) volume->name = name;
         touch(s);
         return out;
     }
     if (op == "printable") {
-        push_undo(s, "是否打印");
+        push_undo(s, ui("是否打印"));
         for (ModelInstance *instance : selected_instances(s, in)) instance->printable = in.at("value");
         touch(s);
         return out;
     }
     if (op == "extruder") {
-        push_undo(s, "更换耗材");
+        push_undo(s, ui("更换耗材"));
         const int slot = in.at("slot"); // 1-based
         for (const json &value : in.at("targets")) {
             const uint64_t id = value.get<uint64_t>();
@@ -973,8 +973,8 @@ static json run_command(bs_session &s, const json &in)
     }
     if (op == "volume.type") {
         ModelVolume *volume = find_volume(s, in.at("id").get<uint64_t>());
-        if (!volume) return refused("零件不存在");
-        push_undo(s, "更改零件类型");
+        if (!volume) return refused(ui("零件不存在"));
+        push_undo(s, ui("更改零件类型"));
         const std::string type = in.at("value");
         volume->set_type(type == "negative" ? ModelVolumeType::NEGATIVE_VOLUME : type == "modifier" ? ModelVolumeType::PARAMETER_MODIFIER :
                          type == "blocker"  ? ModelVolumeType::SUPPORT_BLOCKER : type == "enforcer" ? ModelVolumeType::SUPPORT_ENFORCER :
@@ -986,13 +986,13 @@ static json run_command(bs_session &s, const json &in)
     // --- plates
     if (op == "plate.select") {
         const int index = in.at("index");
-        if (index < 0 || index >= int(s.plates.size())) return refused("没有这个盘");
+        if (index < 0 || index >= int(s.plates.size())) return refused(ui("没有这个盘"));
         s.current = index;
         return out;
     }
     if (op == "plate.add") {
-        if (s.plates.size() >= 36) return refused("最多 36 个盘");
-        push_undo(s, "添加盘");
+        if (s.plates.size() >= 36) return refused(ui("最多 36 个盘"));
+        push_undo(s, ui("添加盘"));
         const int count = int(s.plates.size());
         relayout_plates(s, count, count + 1, bed);
         s.plates.emplace_back();
@@ -1004,9 +1004,9 @@ static json run_command(bs_session &s, const json &in)
     if (op == "plate.delete") {
         const int index = in.at("index");
         const int count = int(s.plates.size());
-        if (count <= 1) return refused("至少保留一个盘");
-        if (index < 0 || index >= count) return refused("没有这个盘");
-        push_undo(s, "删除盘");
+        if (count <= 1) return refused(ui("至少保留一个盘"));
+        if (index < 0 || index >= count) return refused(ui("没有这个盘"));
+        push_undo(s, ui("删除盘"));
         std::vector<std::pair<ModelInstance *, int>> owners;
         std::vector<ModelInstance *> removed;
         for (ModelObject *object : s.model.objects)
@@ -1033,7 +1033,7 @@ static json run_command(bs_session &s, const json &in)
     }
     if (op == "plate.edit") {
         const int index = in.at("index");
-        if (index < 0 || index >= int(s.plates.size())) return refused("没有这个盘");
+        if (index < 0 || index >= int(s.plates.size())) return refused(ui("没有这个盘"));
         if (in.contains("name")) s.plates[size_t(index)].name = in.at("name");
         if (in.contains("locked")) s.plates[size_t(index)].locked = in.at("locked");
         touch(s);
@@ -1043,8 +1043,8 @@ static json run_command(bs_session &s, const json &in)
         // Moves instances to another plate, keeping their position on it.
         const int target = in.at("index");
         const int count = int(s.plates.size());
-        if (target < 0 || target >= count) return refused("没有这个盘");
-        push_undo(s, "移到其他盘");
+        if (target < 0 || target >= count) return refused(ui("没有这个盘"));
+        push_undo(s, ui("移到其他盘"));
         for (ModelInstance *instance : selected_instances(s, in)) {
             const int plate = std::max(0, placement_of(s, *instance->get_object(), instance_index(instance), bed).plate);
             instance->set_offset(instance->get_offset() + plate_origin(target, count, bed) - plate_origin(plate, count, bed));
@@ -1060,7 +1060,7 @@ static json run_command(bs_session &s, const json &in)
         if (layer < 0 || layer > 3) return refused("unknown paint layer");
         if (s.paint_layer != layer) s.selectors.clear();
         s.paint_layer = layer;
-        push_undo(s, LAYER_NAMES[layer]);
+        push_undo(s, ui(LAYER_NAMES[layer]));
         return out;
     }
     if (op == "paint.end") {
@@ -1074,7 +1074,7 @@ static json run_command(bs_session &s, const json &in)
     if (op == "paint.close") { s.selectors.clear(); s.paint_layer = -1; return out; }
     if (op == "paint.clear") {
         const int layer = in.at("layer");
-        push_undo(s, "清除绘制");
+        push_undo(s, ui("清除绘制"));
         const std::set<uint64_t> only = in.contains("targets") ? in.at("targets").get<std::set<uint64_t>>() : std::set<uint64_t>();
         for (ModelObject *object : s.model.objects)
             if (only.empty() || only.count(object->id().id))

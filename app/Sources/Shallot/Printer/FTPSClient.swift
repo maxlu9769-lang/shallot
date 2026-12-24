@@ -25,10 +25,10 @@ final class FTPSClient {
 
         var errorDescription: String? {
             switch self {
-            case .connect(let s): return "FTP 连接失败：\(s)"
-            case .tls(let s): return "FTP TLS 握手失败：\(s)"
-            case .protocolError(let s): return "FTP 协议错误：\(s)"
-            case .uploadFailed(let s): return "FTP 上传失败：\(s)"
+            case .connect(let s): return loc("FTP 连接失败：\(s)")
+            case .tls(let s): return loc("FTP TLS 握手失败：\(s)")
+            case .protocolError(let s): return loc("FTP 协议错误：\(s)")
+            case .uploadFailed(let s): return loc("FTP 上传失败：\(s)")
             }
         }
     }
@@ -91,7 +91,7 @@ final class FTPSClient {
         }
         control.start(queue: queue)
         if ready.wait(timeout: .now() + config.timeout) == .timedOut {
-            throw FTPSError.connect("连接 \(config.host):\(config.port) 超时")
+            throw FTPSError.connect(loc("连接 \(config.host):\(String(config.port)) 超时"))
         }
         if let error = lastError, control.state != .ready {
             throw FTPSError.connect(error)
@@ -132,7 +132,7 @@ final class FTPSClient {
                 continue // multi-line reply header: wait for the terminating line
             }
             guard code == expected else {
-                throw FTPSError.protocolError("期望 \(expected)，收到 \(line)")
+                throw FTPSError.protocolError(loc("期望 \(expected)，收到 \(line)"))
             }
             return
         }
@@ -147,7 +147,7 @@ final class FTPSClient {
                 if let line = String(data: lineData, encoding: .utf8) { return line }
                 continue
             }
-            if Date() > deadline { throw FTPSError.protocolError("等待回应超时") }
+            if Date() > deadline { throw FTPSError.protocolError(loc("等待回应超时")) }
             try receiveChunk()
         }
     }
@@ -159,7 +159,7 @@ final class FTPSClient {
         control.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { data, _, isComplete, error in
             if let data { chunk = data }
             if let error { failure = error.localizedDescription }
-            if isComplete && chunk.isEmpty { failure = failure ?? "连接已关闭" }
+            if isComplete && chunk.isEmpty { failure = failure ?? loc("连接已关闭") }
             sem.signal()
         }
         sem.wait()
@@ -174,12 +174,12 @@ final class FTPSClient {
         let line = try nextReplyLine()
         guard line.hasPrefix("227") else { throw FTPSError.protocolError("PASV: \(line)") }
         guard let open = line.firstIndex(of: "("), let close = line.firstIndex(of: ")") else {
-            throw FTPSError.protocolError("PASV 解析失败: \(line)")
+            throw FTPSError.protocolError(loc("PASV 解析失败: \(line)"))
         }
         let parts = line[line.index(after: open)..<close].split(separator: ",")
         guard parts.count == 6,
               let p1 = UInt16(parts[4]), let p2 = UInt16(parts[5]) else {
-            throw FTPSError.protocolError("PASV 地址解析失败: \(line)")
+            throw FTPSError.protocolError(loc("PASV 地址解析失败: \(line)"))
         }
         return p1 * 256 + p2
     }
@@ -207,7 +207,7 @@ final class FTPSClient {
         conn.start(queue: queue)
         if ready.wait(timeout: .now() + config.timeout) == .timedOut {
             conn.cancel()
-            throw FTPSError.tls("数据连接超时")
+            throw FTPSError.tls(loc("数据连接超时"))
         }
         if let failure {
             conn.cancel()

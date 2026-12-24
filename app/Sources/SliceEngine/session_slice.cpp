@@ -153,14 +153,14 @@ static std::string describe(const StringObjectException &e)
 {
     std::string text = e.string;
     if (const auto *object = dynamic_cast<const ModelObject *>(e.object); object && text.find(object->name) == std::string::npos)
-        text = object->name + "：" + text;
+        text = ui("%1%：%2%", {object->name, text});
     return text;
 }
 
 static int32_t slice_plate(bs_session &s, int plate, const std::string &gcode_path, bs_progress_fn progress, void *context, std::string &error)
 {
     std::unique_lock<std::mutex> only_one(s.slice_mutex, std::try_to_lock);
-    if (!only_one.owns_lock()) { error = "正在切片，请稍候"; return BS_BUSY; }
+    if (!only_one.owns_lock()) { error = ui("正在切片，请稍候"); return BS_BUSY; }
     s.cancel = false;
 
     // Everything the slicer needs is copied under the lock; editing goes on meanwhile.
@@ -172,7 +172,7 @@ static int32_t slice_plate(bs_session &s, int plate, const std::string &gcode_pa
     bool                   bambu_printer = true;
     {
         std::lock_guard<std::recursive_mutex> lock(library().mutex);
-        if (plate < 0 || plate >= int(s.plates.size())) { error = "没有这个盘"; return BS_ERR_INVALID_ARG; }
+        if (plate < 0 || plate >= int(s.plates.size())) { error = ui("没有这个盘"); return BS_ERR_INVALID_ARG; }
         const Bed bed = current_bed();
         model = std::make_shared<Model>(s.model);
         int printable = 0;
@@ -187,8 +187,8 @@ static int32_t slice_plate(bs_session &s, int plate, const std::string &gcode_pa
                 ++printable;
                 if (place.outside && outside.empty()) outside = model->objects[i]->name;
             }
-        if (printable == 0) { error = "这个盘上没有要打印的模型"; return BS_FAILED; }
-        if (!outside.empty()) { error = "「" + outside + "」没有完全放在打印区域内"; return BS_FAILED; }
+        if (printable == 0) { error = ui("这个盘上没有要打印的模型"); return BS_FAILED; }
+        if (!outside.empty()) { error = ui("「%1%」没有完全放在打印区域内", {outside}); return BS_FAILED; }
         config        = slicing_config(s, plate);
         // The slicer itself would happily start the first layer in mid-air.
         for (size_t i = 0; i < model->objects.size(); ++i) {
@@ -200,9 +200,9 @@ static int32_t slice_plate(bs_session &s, int plate, const std::string &gcode_pa
                 if (instance->print_volume_state != ModelInstancePVS_Inside || !instance->printable || !object->printable) continue;
                 const double height = object->instance_convex_hull_bounding_box(k).min.z();
                 if (height > 0.05) {
-                    char text[64];
-                    std::snprintf(text, sizeof(text), "」悬空 %.1f mm，", height);
-                    error = "「" + object->name + text + "没有贴在盘上。请落到盘面，或开启支撑";
+                    char text[32];
+                    std::snprintf(text, sizeof(text), "%.1f", height);
+                    error = ui("「%1%」悬空 %2% mm，没有贴在盘上。请落到盘面，或开启支撑", {object->name, text});
                     return BS_FAILED;
                 }
             }
@@ -230,9 +230,9 @@ static int32_t slice_plate(bs_session &s, int plate, const std::string &gcode_pa
         print.set_plate_name(name);
         print.set_plate_origin(origin);
         print.set_BBL_Printer(bambu_printer);
-        if (progress) progress(context, 0, "准备切片");
+        if (progress) progress(context, 0, ui("准备切片").c_str());
         print.apply(*model, config);
-        if (print.empty()) { error = "模型太小或太薄，切不出任何一层"; return BS_FAILED; }
+        if (print.empty()) { error = ui("模型太小或太薄，切不出任何一层"); return BS_FAILED; }
 
         std::vector<StringObjectException> warnings;
         const StringObjectException problem = print.validate(&warnings);
@@ -249,7 +249,7 @@ static int32_t slice_plate(bs_session &s, int plate, const std::string &gcode_pa
             for (const Vec2d &size : params.sizes) list.push_back(scaled_thumbnail(thumbnail, unsigned(size.x()), unsigned(size.y())));
             return list;
         });
-        if (written.empty()) { error = "写入 G-code 失败，请检查剩余空间"; return BS_ERR_IO; }
+        if (written.empty()) { error = ui("写入 G-code 失败，请检查剩余空间"); return BS_ERR_IO; }
 
         const PrintEstimatedStatistics       &statistics = result.print_statistics;
         const PrintEstimatedStatistics::Mode &normal = statistics.modes[size_t(PrintEstimatedStatistics::ETimeMode::Normal)];
@@ -297,15 +297,15 @@ static int32_t slice_plate(bs_session &s, int plate, const std::string &gcode_pa
         }
         for (const auto &[role, seconds] : role_seconds)
             if (seconds > 0) output->roles.emplace_back(role, seconds, 0., 0.);
-        if (output->outside) output->warnings.push_back("有走线超出了打印区域");
-        if (result.conflict_result) output->warnings.push_back("「" + result.conflict_result->_objName1 + "」和「" + result.conflict_result->_objName2 + "」的走线互相碰撞");
+        if (output->outside) output->warnings.push_back(ui("有走线超出了打印区域"));
+        if (result.conflict_result) output->warnings.push_back(ui("「%1%」和「%2%」的走线互相碰撞", {result.conflict_result->_objName1, result.conflict_result->_objName2}));
 
         extract_toolpath(result, *output);
     } catch (const CanceledException &) {
         return BS_CANCELLED;
     } catch (const std::bad_alloc &) {
         s.print.reset();
-        error = "内存不足，请关闭其他 App 或减小模型";
+        error = ui("内存不足，请关闭其他 App 或减小模型");
         return BS_ERR_OOM;
     } catch (const std::exception &e) {
         s.print.reset();
@@ -327,7 +327,7 @@ static int32_t write_3mf(bs_session &s, const std::string &path, int print_plate
     const Bed bed = current_bed();
     const int count = int(s.plates.size());
     const bool with_gcode = print_plate >= 0;
-    if (with_gcode && (print_plate >= count || !s.plates[size_t(print_plate)].slice)) { error = "请先切片"; return BS_FAILED; }
+    if (with_gcode && (print_plate >= count || !s.plates[size_t(print_plate)].slice)) { error = ui("请先切片"); return BS_FAILED; }
 
     DynamicPrintConfig config = bundle.full_config_for_3mf();
     const std::string printer_model = bundle.printers.get_edited_preset().get_printer_type(&bundle);
@@ -408,7 +408,7 @@ static int32_t write_3mf(bs_session &s, const std::string &path, int print_plate
     catch (const std::exception &e) { error = tr(e.what()); }
     for (Preset *preset : project_presets) delete preset;
     release_PlateData_list(plates);
-    if (!ok) { if (error.empty()) error = "写入文件失败"; return BS_ERR_IO; }
+    if (!ok) { if (error.empty()) error = ui("写入文件失败"); return BS_ERR_IO; }
     if (!with_gcode) { s.source = path; s.saved_revision = s.revision; }
     return BS_OK;
 }

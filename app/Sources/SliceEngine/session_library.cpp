@@ -42,6 +42,22 @@ std::string tr(const std::string &text)
     return it == table.end() || it->second.empty() ? text : it->second;
 }
 
+std::string ui(const char *text, std::initializer_list<std::string> arguments)
+{
+    std::string out = text;
+    if (library().text)
+        if (char *found = library().text(text)) { out = found; std::free(found); }
+    // In one pass, so that a "%1%" inside a file name stays what it is.
+    std::string result;
+    for (size_t i = 0; i < out.size(); ++i) {
+        if (out[i] == '%' && i + 2 < out.size() && out[i + 2] == '%' && out[i + 1] >= '1' && size_t(out[i + 1] - '1') < arguments.size()) {
+            result += arguments.begin()[out[i + 1] - '1'];
+            i += 2;
+        } else result += out[i];
+    }
+    return result;
+}
+
 char *dup_string(const std::string &text)
 {
     char *out = static_cast<char *>(std::malloc(text.size() + 1));
@@ -379,11 +395,11 @@ static json refused(const char *code, const std::string &message)
 static bool focus_filament(size_t slot, bool force, json &out)
 {
     PresetBundle &bundle = *library().presets;
-    if (slot >= bundle.filament_presets.size()) { out = refused("range", "没有这个耗材槽"); return false; }
+    if (slot >= bundle.filament_presets.size()) { out = refused("range", ui("没有这个耗材槽")); return false; }
     const std::string &name = bundle.filament_presets[slot];
     if (bundle.filaments.get_edited_preset().name == name) return true;
     if (bundle.filaments.current_is_dirty() && !force) {
-        out = refused("dirty", "「" + display_name(bundle.filaments.get_edited_preset()) + "」有未保存的修改");
+        out = refused("dirty", ui("「%1%」有未保存的修改", {display_name(bundle.filaments.get_edited_preset())}));
         return false;
     }
     bundle.filaments.discard_current_changes();
@@ -407,14 +423,14 @@ static void select_preset(bs_session &s, const json &in, json &out)
     const std::string type = in.at("type"), name = in.at("name");
     const bool force = in.value("force", false);
     PresetCollection &presets = collection(type);
-    if (!presets.find_preset(name, false)) { out = refused("missing", "找不到预设：" + name); return; }
+    if (!presets.find_preset(name, false)) { out = refused("missing", ui("找不到预设：%1%", {name})); return; }
 
     if (type == "filament") {
         const size_t slot = in.value("slot", size_t(0));
-        if (slot >= bundle.filament_presets.size()) { out = refused("range", "没有这个耗材槽"); return; }
+        if (slot >= bundle.filament_presets.size()) { out = refused("range", ui("没有这个耗材槽")); return; }
         const bool edited = bundle.filaments.get_edited_preset().name == bundle.filament_presets[slot];
         if (edited && name != bundle.filament_presets[slot] && bundle.filaments.current_is_dirty() && !force) {
-            out = refused("dirty", "「" + display_name(bundle.filaments.get_edited_preset()) + "」有未保存的修改");
+            out = refused("dirty", ui("「%1%」有未保存的修改", {display_name(bundle.filaments.get_edited_preset())}));
             return;
         }
         if (Preset *preset = bundle.filaments.find_preset(name, false, true)) {
@@ -431,7 +447,7 @@ static void select_preset(bs_session &s, const json &in, json &out)
     }
 
     if (presets.current_is_dirty() && !force) {
-        out = refused("dirty", "「" + display_name(presets.get_edited_preset()) + "」有未保存的修改");
+        out = refused("dirty", ui("「%1%」有未保存的修改", {display_name(presets.get_edited_preset())}));
         return;
     }
     if (type == "printer") {
@@ -440,7 +456,7 @@ static void select_preset(bs_session &s, const json &in, json &out)
         for (PresetCollection *dependent : {static_cast<PresetCollection *>(&bundle.prints), &bundle.filaments}) {
             if (!dependent->current_is_dirty() || is_compatible_with_printer(dependent->get_edited_preset_with_vendor_profile(), next)) continue;
             if (!force) {
-                out = refused("dirty", "「" + display_name(dependent->get_edited_preset()) + "」与新打印机不兼容，修改会丢失");
+                out = refused("dirty", ui("「%1%」与新打印机不兼容，修改会丢失", {display_name(dependent->get_edited_preset())}));
                 return;
             }
             dependent->discard_current_changes();
@@ -470,13 +486,13 @@ static void save_preset(const json &in, json &out)
     const bool to_project = in.value("project", false);
     PresetCollection &presets = collection(type);
     if (name.empty() || name.find_first_of("<>[]:/\\|?*\"") != std::string::npos) {
-        out = refused("name", "名称不能为空，也不能包含 <>[]:/\\|?*\"");
+        out = refused("name", ui("名称不能为空，也不能包含 <>[]:/\\|?*\""));
         return;
     }
     if (const Preset *existing = presets.find_preset(name, false)) {
-        if (existing->is_system || existing->is_default) { out = refused("name", "系统预设不能覆盖，请换个名称"); return; }
+        if (existing->is_system || existing->is_default) { out = refused("name", ui("系统预设不能覆盖，请换个名称")); return; }
         if (existing->name != presets.get_edited_preset().name && !in.value("overwrite", false)) {
-            out = refused("exists", "已有同名预设");
+            out = refused("exists", ui("已有同名预设"));
             return;
         }
     }
@@ -494,7 +510,7 @@ static void delete_preset(const json &in, json &out)
     const std::string type = in.at("type"), name = in.at("name");
     PresetCollection &presets = collection(type);
     const Preset *preset = presets.find_preset(name, false);
-    if (!preset || preset->is_system || preset->is_default) { out = refused("system", "系统预设不能删除"); return; }
+    if (!preset || preset->is_system || preset->is_default) { out = refused("system", ui("系统预设不能删除")); return; }
     const std::string parent = preset->inherits();
     if (presets.get_edited_preset().name == name) {
         presets.discard_current_changes();
@@ -598,10 +614,10 @@ static void set_setting(bs_session &s, const json &in, json &out)
 
     if (kind == "object" || kind == "volume") {
         ModelConfigObject *config = override_config(s, kind, id);
-        if (!config) { out = refused("missing", "对象不存在"); return; }
-        push_undo(s, "修改参数");
+        if (!config) { out = refused("missing", ui("对象不存在")); return; }
+        push_undo(s, ui("修改参数"));
         const ConfigOptionDef *def = print_config_def.get(key);
-        if (!def) { out = refused("option", "未知参数 " + key); return; }
+        if (!def) { out = refused("option", ui("未知参数 %1%", {key})); return; }
         const ConfigOption *current = config->option(key);
         if (!current) current = bundle.prints.get_edited_preset().config.option(key);
         std::vector<std::string> strings;
@@ -609,7 +625,7 @@ static void set_setting(bs_session &s, const json &in, json &out)
         ConfigSubstitutionContext context(ForwardCompatibilitySubstitutionRule::Disable);
         config->set_deserialize(key, text, context);
     } else if (kind == "plate") {
-        if (id >= s.plates.size()) { out = refused("range", "没有这个盘"); return; }
+        if (id >= s.plates.size()) { out = refused("range", ui("没有这个盘")); return; }
         set_option(s.plates[id].config, key, index, value);
     } else if (kind == "project") {
         set_option(bundle.project_config, key, index, value);
@@ -628,7 +644,7 @@ static void reset_setting(bs_session &s, const json &in, json &out)
     const std::string key = in.at("key");
     const auto [kind, id] = split_scope(in.at("scope"));
     if (kind == "object" || kind == "volume") {
-        if (ModelConfigObject *config = override_config(s, kind, id)) { push_undo(s, "还原参数"); config->erase(key); }
+        if (ModelConfigObject *config = override_config(s, kind, id)) { push_undo(s, ui("还原参数")); config->erase(key); }
     } else if (kind == "plate") {
         if (id < s.plates.size()) s.plates[id].config.erase(key);
     } else {
@@ -636,7 +652,7 @@ static void reset_setting(bs_session &s, const json &in, json &out)
         const Preset *parent = presets.get_selected_preset_parent();
         const Preset &source = parent ? *parent : presets.get_selected_preset();
         const ConfigOption *option = source.config.option(key);
-        if (!option) { out = refused("option", "没有可还原的值"); return; }
+        if (!option) { out = refused("option", ui("没有可还原的值")); return; }
         presets.get_edited_preset().config.set_key_value(key, option->clone());
         presets.update_dirty();
     }
@@ -669,8 +685,8 @@ bool settings_command(bs_session &s, const std::string &op, const json &in, json
     else if (op == "filament.remove") {
         const size_t slot = in.at("slot");
         const size_t count = bundle.filament_presets.size();
-        if (slot >= count || count <= 1) { out = refused("range", "至少保留一个耗材"); return true; }
-        push_undo(s, "删除耗材");
+        if (slot >= count || count <= 1) { out = refused("range", ui("至少保留一个耗材")); return true; }
+        push_undo(s, ui("删除耗材"));
         // Objects that used a later slot move down by one; the removed slot falls back to the first.
         auto remap = [slot](ModelConfigObject &config) {
             if (!config.has("extruder")) return;
@@ -792,7 +808,8 @@ extern "C" {
 
 void bs_string_free(char *text) { std::free(text); }
 
-int32_t bs_library_open(const char *resources_dir, const char *data_dir, const char *temporary_dir, char **out_error)
+int32_t bs_library_open(const char *resources_dir, const char *data_dir, const char *temporary_dir,
+                        const char *language, bs_text_fn text, char **out_error)
 {
     Library &lib = library();
     std::lock_guard<std::recursive_mutex> lock(lib.mutex);
@@ -808,9 +825,10 @@ int32_t bs_library_open(const char *resources_dir, const char *data_dir, const c
         set_temporary_dir(temporary_dir);
         fs::create_directories(temporary_dir);
 
-        std::ifstream zh((fs::path(resources_dir) / "i18n" / "zh_CN.json").string());
-        if (zh) {
-            const json table = json::parse(zh, nullptr, false);
+        lib.text = text;
+        std::ifstream texts((fs::path(resources_dir) / "i18n" / (std::string(language ? language : "en") + ".json")).string());
+        if (texts) {
+            const json table = json::parse(texts, nullptr, false);
             if (table.is_object())
                 for (auto it = table.begin(); it != table.end(); ++it)
                     if (it->is_string()) lib.translations.emplace(it.key(), it->get<std::string>());
@@ -884,6 +902,8 @@ char *bs_library_option_schema(void)
     try { return dup_string(dump(schema_json())); }
     catch (const std::exception &) { return dup_string("{}"); }
 }
+
+char *bs_library_text(const char *english) { return dup_string(tr(english ? english : "")); }
 
 char *bs_session_settings(bs_session *session, const char *scope)
 {

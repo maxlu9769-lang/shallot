@@ -19,9 +19,6 @@ struct HomeView: View {
                         PrinterCard(showsSetup: $showsSetup)
                     }
                     projects
-                    // Also in the menu bar, which not everyone finds.
-                    Button("关于 \(Brand.name)") { app.showsAbout = true }
-                        .font(.footnote).foregroundStyle(.secondary).buttonStyle(.plain).frame(maxWidth: .infinity).padding(.top, 8)
                 }
                 .padding(.horizontal, 28).padding(.top, 4).padding(.bottom, 20)
                 .frame(maxWidth: 1200)
@@ -30,7 +27,15 @@ struct HomeView: View {
             .background(Color(.systemGroupedBackground))
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { Button("外观", systemImage: "paintpalette") { app.showsAppearance = true }.tint(.primary) }
+                // All of this is also in the menu bar, which not everyone finds.
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("外观和语言", systemImage: "paintpalette") { app.showsAppearance = true }.tint(.primary)
+                    Menu("帮助", systemImage: "questionmark") {
+                        HelpButtons(app: app)
+                        Button("关于 \(Brand.name)", systemImage: "info.circle") { app.showsAbout = true }
+                    }
+                    .tint(.primary)
+                }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button("打开", systemImage: "folder") { app.openProject() }.tint(.primary)
@@ -56,7 +61,11 @@ struct HomeView: View {
                 ContentUnavailableView {
                     Label("还没有项目", systemImage: "cube")
                 } description: { Text("新建一个空盘，或打开 STL、OBJ、3MF 文件") } actions: {
-                    Button("打开文件") { app.openProject() }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                    HStack(spacing: 12) {
+                        Button("打开文件") { app.openProject() }.buttonStyle(.borderedProminent)
+                        Button("用示例模型试一遍") { app.startTour() }.buttonStyle(.bordered).disabled(!app.document.isReady)
+                    }
+                    .buttonBorderShape(.capsule)
                 }
                 .frame(minHeight: 260)
             } else {
@@ -102,7 +111,7 @@ private struct PrinterCard: View {
             Image(systemName: "printer.fill").font(.system(size: 34)).foregroundStyle(.tint).frame(width: 64, height: 64)
                 .background(.tint.opacity(0.12), in: .rect(cornerRadius: 16))
             VStack(alignment: .leading, spacing: 4) {
-                Text(printer.profile.isConfigured ? printer.displayName : "连接打印机").font(.title3.weight(.semibold))
+                Text(printer.profile.isConfigured ? printer.displayName : loc("连接打印机")).font(.title3.weight(.semibold))
                 Text(printer.stateText).foregroundStyle(.secondary)
                 if printer.isJobActive {
                     ProgressView(value: Double(printer.snapshot.progress), total: 100) {
@@ -138,7 +147,7 @@ private struct PrinterCard: View {
                 reading("热床", snapshot.bedTemp)
             }
         }
-        private func reading(_ title: String, _ value: Double) -> some View {
+        private func reading(_ title: LocalizedStringKey, _ value: Double) -> some View {
             VStack(spacing: 2) {
                 Text("\(Int(value.rounded()))°").font(.title3.weight(.semibold)).monospacedDigit()
                 Text(title).font(.footnote).foregroundStyle(.secondary)

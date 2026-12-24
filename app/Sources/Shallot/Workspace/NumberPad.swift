@@ -139,7 +139,7 @@ struct NumberPad: View {
             .buttonStyle(.plain).background(.fill.tertiary, in: .rect(cornerRadius: 12))
     }
 
-    private func symbol(_ name: String, _ label: String, action: @escaping () -> Void) -> some View {
+    private func symbol(_ name: String, _ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: name).font(.title3).frame(width: 58, height: 48) }
             .buttonStyle(.plain).background(.fill.quaternary, in: .rect(cornerRadius: 12)).accessibilityLabel(label)
     }

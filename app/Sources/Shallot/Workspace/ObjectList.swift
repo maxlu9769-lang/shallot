@@ -15,7 +15,7 @@ struct ObjectList: View {
                 ForEach(document.state.plates) { plate in
                     section(plate.title, plate.index, isCurrent: plate.index == document.state.currentPlate)
                 }
-                section("盘外", -1, isCurrent: false)
+                section(loc("盘外"), -1, isCurrent: false)
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
@@ -89,7 +89,7 @@ struct ObjectList: View {
     private func part(_ volume: VolumeInfo, of object: ObjectInfo) -> some View {
         HStack(spacing: 10) {
             slotMenu(volume.extruder > 0 ? volume.extruder : object.extruder, target: volume.id)
-            Text(volume.name.isEmpty ? "零件" : volume.name).lineLimit(1).truncationMode(.middle)
+            Text(volume.name.isEmpty ? loc("零件") : volume.name).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 0)
             Picker("零件类型", selection: Binding(get: { volume.type }, set: { document.run("volume.type", ["id": volume.id, "value": $0.rawValue]) })) {
                 Text("零件").tag(VolumeInfo.Kind.part)

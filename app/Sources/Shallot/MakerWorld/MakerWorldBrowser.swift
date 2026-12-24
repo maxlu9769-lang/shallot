@@ -15,16 +15,16 @@ final class MakerWorldBrowser: NSObject {
     enum Region: String, CaseIterable, Identifiable {
         case global, china
         var id: String { rawValue }
-        var title: String { self == .global ? "全球站" : "中国大陆站" }
+        var title: String { self == .global ? loc("全球站") : loc("中国大陆站") }
         var host: String { self == .global ? "makerworld.com" : "makerworld.com.cn" }
-        var home: URL { URL(string: "https://\(host)/zh/studio/webview?from=bambustudio")! }
+        var home: URL { URL(string: "https://\(host)/\(Language.site)/studio/webview?from=bambustudio")! }
         /// Where the site's own "Log in" button leads: Bambu Lab's account page, told to
         /// hand a ticket to MakerWorld, which turns it into a session.
         var signIn: URL {
             func encoded(_ text: String) -> String { text.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? text }
             let account = self == .global ? "https://bambulab.com" : "https://bambulab.cn"
             let ticket = "https://\(host)/api/sign-in/ticket?to=" + encoded(home.absoluteString)
-            return URL(string: "\(account)/zh/sign-in?ticket=1&to=" + encoded(ticket))!
+            return URL(string: "\(account)/\(Language.site)/sign-in?ticket=1&to=" + encoded(ticket))!
         }
     }
 
@@ -63,7 +63,7 @@ final class MakerWorldBrowser: NSObject {
         // As in `WebView::CreateWebView`: tells the site to use its layout for the program
         // instead of the one for browsers, and which language and appearance to show.
         let isDark = UITraitCollection.current.userInterfaceStyle == .dark
-        configuration.applicationNameForUserAgent = "BBL-Slicer/v02.09.02.62 (\(isDark ? "dark" : "light")) BBL-Language/zh-CN"
+        configuration.applicationNameForUserAgent = "BBL-Slicer/v02.09.02.62 (\(isDark ? "dark" : "light")) BBL-Language/\(Language.site)"
         // The name of the bridge that Bambu Studio's web views have.
         configuration.userContentController.addUserScript(WKUserScript(source: "window.wx = window.webkit.messageHandlers.wx;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.userContentController.addUserScript(WKUserScript(source: Self.tapScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -131,7 +131,7 @@ final class MakerWorldBrowser: NSObject {
     func reload() { failure = nil; if webView.url == nil { goHome() } else { webView.reload() } }
 
     func search(_ text: String) {
-        var parts = URLComponents(string: "https://\(region.host)/zh/studio/webview/search")!
+        var parts = URLComponents(string: "https://\(region.host)/\(Language.site)/studio/webview/search")!
         parts.queryItems = [URLQueryItem(name: "from", value: "bambustudio"), URLQueryItem(name: "keyword", value: text)]
         if let url = parts.url { webView.load(URLRequest(url: url)) }
     }
@@ -196,13 +196,13 @@ final class MakerWorldBrowser: NSObject {
 
     /// Fetches the model of an "Open in Bambu Studio" link, from the page or from Safari.
     func open(_ link: URL) {
-        guard let (url, name) = Self.modelLink(link) else { failure = "这个链接里没有模型文件"; return }
+        guard let (url, name) = Self.modelLink(link) else { failure = loc("这个链接里没有模型文件"); return }
         fetch(url, name: name)
     }
 
     private func fetch(_ url: URL, name: String?) {
         guard let host = url.host()?.lowercased(), Self.trustedHosts.contains(host) else {
-            failure = "已拦截：下载地址不属于 MakerWorld（\(url.host() ?? "未知")）"
+            failure = loc("已拦截：下载地址不属于 MakerWorld（\(url.host() ?? "?")）")
             return
         }
         let title = name ?? url.lastPathComponent
@@ -216,12 +216,12 @@ final class MakerWorldBrowser: NSObject {
                     Task { @MainActor in if self?.transfer != nil { self?.transfer?.fraction = fraction } }
                 }
                 let (file, response) = try await URLSession.shared.download(from: url, delegate: watcher)
-                guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? false else { failure = "下载失败，链接可能已过期，请在页面上重试"; return }
+                guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? false else { failure = loc("下载失败，链接可能已过期，请在页面上重试"); return }
                 let target = try Self.target(name ?? response.suggestedFilename ?? url.lastPathComponent)
                 try FileManager.default.moveItem(at: file, to: target)
                 onModel?(target)
             } catch is CancellationError {} catch let error as URLError where error.code == .cancelled {} catch {
-                failure = "下载失败：\(error.localizedDescription)"
+                failure = loc("下载失败：\(error.localizedDescription)")
             }
         }
     }
@@ -234,7 +234,7 @@ final class MakerWorldBrowser: NSObject {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("makerworld/\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var clean = name.components(separatedBy: CharacterSet(charactersIn: "/\\:")).joined(separator: "_")
-        if clean.isEmpty { clean = "模型.3mf" }
+        if clean.isEmpty { clean = loc("模型") + ".3mf" }
         if (clean as NSString).pathExtension.isEmpty { clean += ".3mf" }
         return folder.appendingPathComponent(clean)
     }
@@ -265,7 +265,7 @@ extension MakerWorldBrowser: WKScriptMessageHandler {
         case "makerworld_model_open":
             guard let model = object["model"] as? [String: Any], let encoded = model["url"] as? String else { return }
             // Same form as in the links, without the scheme.
-            guard let link = URL(string: "bambustudioopen://" + encoded), let (url, name) = Self.modelLink(link) else { failure = "这个链接里没有模型文件"; return }
+            guard let link = URL(string: "bambustudioopen://" + encoded), let (url, name) = Self.modelLink(link) else { failure = loc("这个链接里没有模型文件"); return }
             fetch(url, name: name ?? model["name"] as? String)
         case "homepage_login_or_register": signIn()
         case "common_openurl":
@@ -304,7 +304,7 @@ extension MakerWorldBrowser: WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
         let error = error as NSError
         // Cancelled, or turned into a download: nothing went wrong.
         if error.code == NSURLErrorCancelled || (error.domain == "WebKitErrorDomain" && error.code == 102) { return }
-        failure = "无法打开 MakerWorld：\(error.localizedDescription)"
+        failure = loc("无法打开 MakerWorld：\(error.localizedDescription)")
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
@@ -327,7 +327,7 @@ extension MakerWorldBrowser: WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
         guard Self.modelTypes.contains((suggestedFilename as NSString).pathExtension.lowercased()) else {
-            failure = "不支持「\(suggestedFilename)」，可以打开 3MF、STL 和 OBJ"
+            failure = loc("不支持「\(suggestedFilename)」，可以打开 3MF、STL 和 OBJ")
             return nil
         }
         guard let target = try? Self.target(suggestedFilename) else { return nil }
@@ -343,6 +343,6 @@ extension MakerWorldBrowser: WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
         transfer = nil
-        if downloads.removeValue(forKey: ObjectIdentifier(download)) != nil { failure = "下载失败：\(error.localizedDescription)" }
+        if downloads.removeValue(forKey: ObjectIdentifier(download)) != nil { failure = loc("下载失败：\(error.localizedDescription)") }
     }
 }
