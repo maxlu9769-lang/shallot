@@ -135,7 +135,7 @@ final class ViewportUIView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
         var used = Set<String>(), usedPaint = Set<String>()
         for object in state.objects {
             for instance in object.instances {
-                guard instance.plate == plate || (!plain && instance.plate < 0 && isNear(instance, origin: origin, bed: state.bed)) else { continue }
+                guard instance.plate == plate || (!plain && isVisible(instance, on: plate, state)) else { continue }
                 let place = toPlate * (live[instance.id] ?? instance.transform)
                 let selected = !plain && document.selection.contains(instance.id)
                 for volume in object.volumes {
@@ -170,10 +170,17 @@ final class ViewportUIView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
         }
     }
 
-    /// Objects that belong to no plate are shown when they lie next to the current one.
-    private func isNear(_ instance: InstanceInfo, origin: SIMD3<Double>, bed: BedInfo) -> Bool {
-        let c = instance.bounds.center - origin
-        return c.x > -bed.width * 0.1 && c.x < bed.width * 1.1 && c.y > -bed.depth * 0.1 && c.y < bed.depth * 1.1
+    /// Nothing may vanish while it is moved: a selected object stays visible wherever it is,
+    /// and one that belongs to no plate is shown with the plate closest to it.
+    private func isVisible(_ instance: InstanceInfo, on plate: Int, _ state: DocumentState) -> Bool {
+        if document.selection.contains(instance.id) { return true }
+        guard instance.plate < 0 else { return false }
+        let middle = SIMD3(state.bed.width / 2, state.bed.depth / 2, 0)
+        func distance(_ other: PlateInfo) -> Double {
+            let way = instance.bounds.center - other.offset - middle
+            return way.x * way.x + way.y * way.y
+        }
+        return state.plates.min { distance($0) < distance($1) }?.index == plate
     }
 
     private func paintTints(_ volume: VolumeInfo, state: DocumentState, painting: Bool) -> [((PaintLayer, Int), SIMD4<Float>)] {
@@ -483,7 +490,8 @@ final class ViewportUIView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
         guard document.mode == .model else { return .orbit }
         let hit = document.raycast(worldRay(start))
         if document.tool == .paint {
-            guard hit != nil else { return .orbit }
+            // The bucket works by tapping, so a drag is free to turn the view.
+            guard hit != nil, !document.fillsFaces else { return .orbit }
             document.beginStroke()
             document.paint(worldRay(start))
             return .paint(last: start)

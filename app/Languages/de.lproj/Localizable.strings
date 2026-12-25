@@ -205,7 +205,6 @@
 "点右上角的「切片」" = "Tippe oben rechts auf „Slicen“";
 "拖动右侧的滑块" = "Ziehe den Regler rechts";
 "可以打印了" = "Bereit zum Drucken";
-"选中后会出现控制柄，底部的工具栏也会换成编辑工具。" = "Um das Modell erscheinen Griffe, und die Leiste unten zeigt die Werkzeuge.";
 "按住模型就能在盘面上移动，拖动箭头可以抬高。" = "Halte das Modell und verschiebe es auf der Platte. Ein Pfeil hebt es an.";
 "一根手指拖空白处转动，两根手指平移和缩放。" = "Ziehe eine freie Stelle mit einem Finger. Zwei Finger verschieben und zoomen.";
 "左侧的参数先用默认值就行。" = "Die Einstellungen links können so bleiben.";
@@ -495,7 +494,6 @@
 "没有这个耗材槽" = "Diesen Filamentplatz gibt es nicht";
 "「%1%」有未保存的修改" = "„%1%“ hat nicht gesicherte Änderungen";
 "找不到预设：%1%" = "Profil nicht gefunden: %1%";
-"「%1%」与新打印机不兼容，修改会丢失" = "„%1%“ passt nicht zum neuen Drucker, die Änderungen gehen verloren";
 "名称不能为空，也不能包含 <>[]:/\\|?*\"" = "Der Name darf nicht leer sein und keines der Zeichen <>[]:/\\|?*\" enthalten";
 "系统预设不能覆盖，请换个名称" = "Systemprofile können nicht überschrieben werden. Wähle einen anderen Namen.";
 "已有同名预设" = "Ein Profil mit diesem Namen gibt es schon";
@@ -542,3 +540,16 @@
 "「%1%」和「%2%」的走线互相碰撞" = "Die Wege von „%1%“ und „%2%“ kollidieren";
 "内存不足，请关闭其他 App 或减小模型" = "Zu wenig Arbeitsspeicher. Schließe andere Apps oder nimm ein kleineres Modell.";
 "请先切片" = "Bitte zuerst slicen";
+"工艺现在是「%@」。保留了 %lld 处修改，另外 %lld 处不适用于这台打印机" = "Prozess ist jetzt „%@“. Übernommene Änderungen: %lld, für diesen Drucker ungeeignet: %lld";
+"工艺现在是「%@」，保留了 %lld 处修改" = "Prozess ist jetzt „%@“. Übernommene Änderungen: %lld";
+"工艺现在是「%@」" = "Prozess ist jetzt „%@“";
+"涂过的颜色已清除，可以撤销" = "Aufgemalte Farben wurden entfernt. Du kannst das widerrufen.";
+"模型现在在「%@」上" = "Das Modell liegt jetzt auf „%@“";
+"左下角的列表" = "Liste unten links";
+"所有对象和零件，可以改名、换耗材。" = "Alle Objekte und Teile. Umbenennen oder Filament wechseln.";
+"左下角的盘" = "Platten unten links";
+"添加盘，或切换到别的盘。" = "Platte hinzufügen oder zu einer anderen wechseln.";
+"选中后会出现控制柄，底部换成编辑工具。左下角的列表里有全部对象。" = "Es erscheinen Griffe, und die Leiste unten zeigt die Werkzeuge. Die Liste unten links enthält alle Objekte.";
+"工具" = "Werkzeug";
+"油漆桶" = "Farbeimer";
+"填充到多陡的棱边为止" = "Füllen bis zu Kanten mit diesem Winkel";

@@ -110,8 +110,8 @@ struct ObjectList: View {
         let filaments = document.state.presets.filaments
         return Menu {
             ForEach(filaments) { filament in
-                Button { document.run("extruder", ["targets": [target], "slot": filament.slot + 1]) } label: {
-                    if filament.slot + 1 == slot { Label("\(filament.slot + 1) · \(filament.label)", systemImage: "checkmark") } else { Text("\(filament.slot + 1) · \(filament.label)") }
+                FilamentChoice(title: "\(filament.slot + 1) · \(filament.label)", colour: filament.colour, isOn: filament.slot + 1 == slot) {
+                    document.setFilament(filament.slot + 1, for: [target])
                 }
             }
         } label: { FilamentSwatch(colour: filaments.first { $0.slot + 1 == slot }?.colour ?? "#00AE42", number: filaments.count > 1 ? slot : nil) }

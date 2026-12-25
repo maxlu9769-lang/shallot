@@ -27,6 +27,8 @@ struct ControlsList: View {
         Row(symbol: "scope", title: "点两下", text: "对准模型；在空白处回到整个盘。"),
         Row(symbol: "ellipsis.circle", title: "按住模型", text: "复制、镜像、拆分等更多操作。"),
         Row(symbol: "textformat.123", title: "点底部的数字", text: "输入准确的位置、角度和尺寸。"),
+        Row(symbol: "list.bullet.indent", title: "左下角的列表", text: "所有对象和零件，可以改名、换耗材。"),
+        Row(symbol: "plus.rectangle.on.rectangle", title: "左下角的盘", text: "添加盘，或切换到别的盘。"),
     ]
     private let desk = [
         Row(symbol: "cursorarrow", title: "拖动模型", text: "直接移动，不用先选中。"),

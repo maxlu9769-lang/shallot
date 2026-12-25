@@ -69,6 +69,10 @@ final class SliceDocument {
     // MARK: Painting
 
     var brushRadius = 2.0
+    /// A tap fills a whole face instead of leaving a dab.
+    var fillsFaces = false
+    /// The bucket stops at edges sharper than this, in degrees.
+    var fillAngle = 30.0
     /// 1 enforce, 2 block, 0 erase.
     var brushState = 1
     var paintLayer = PaintLayer.support
@@ -280,6 +284,7 @@ final class SliceDocument {
         guard !items.isEmpty else { return }
         run("transform", ["items": items, "label": label, "drop": drop])
         liveTransforms = [:]
+        announceOtherPlate()
     }
 
     /// Shows `change` without committing it.
@@ -293,6 +298,14 @@ final class SliceDocument {
         guard !items.isEmpty else { return }
         run("transform", ["items": items, "label": label, "drop": drop])
         liveTransforms = [:]
+        announceOtherPlate()
+    }
+
+    /// Only one plate is shown, so it would go unnoticed that a model now lies on another.
+    private func announceOtherPlate() {
+        guard let plate = selectedInstances.map(\.instance.plate).first(where: { $0 >= 0 && $0 != state.currentPlate }),
+              state.plates.indices.contains(plate) else { return }
+        say("模型现在在「\(state.plates[plate].title)」上")
     }
 
     func move(by delta: SIMD3<Double>) { transformSelection(.translation(delta), label: loc("移动")) }
@@ -375,7 +388,8 @@ final class SliceDocument {
     }
 
     func paint(_ ray: Ray) {
-        guard isPainting, let volume = engine?.paint(ray, radius: brushRadius, state: brushState) else { return }
+        guard isPainting, let engine,
+              let volume = fillsFaces ? engine.fill(ray, angle: fillAngle, state: brushState) : engine.paint(ray, radius: brushRadius, state: brushState) else { return }
         paintedVolumes.insert(volume)
         paintStamp += 1
     }
@@ -493,8 +507,23 @@ final class SliceDocument {
     func selectPreset(_ type: String, _ name: String, slot: Int? = nil) {
         var arguments: [String: Any] = ["type": type, "name": name]
         if let slot { arguments["slot"] = slot }
-        run("preset.select", arguments)
+        let reply = run("preset.select", arguments)
         presetsChanged()
+        if type == "printer", let reply { announcePrinterChange(reply) }
+    }
+
+    /// Another printer means another process and filament; what became of the changes to them.
+    private func announcePrinterChange(_ reply: [String: Any]) {
+        let carried = reply["carried"] as? Int ?? 0, dropped = reply["dropped"] as? Int ?? 0
+        let process = state.presets.process.label
+        if dropped > 0 { say("工艺现在是「\(process)」。保留了 \(carried) 处修改，另外 \(dropped) 处不适用于这台打印机", .warning) }
+        else if carried > 0 { say("工艺现在是「\(process)」，保留了 \(carried) 处修改") }
+        else if reply["process_changed"] as? Bool == true { say("工艺现在是「\(process)」") }
+    }
+
+    /// Gives objects or parts one filament, also where they were painted.
+    func setFilament(_ slot: Int, for targets: [UInt64]) {
+        if run("extruder", ["targets": targets, "slot": slot])?["cleared"] as? Bool == true { say("涂过的颜色已清除，可以撤销") }
     }
 
     func savePreset(_ type: String, name: String) {

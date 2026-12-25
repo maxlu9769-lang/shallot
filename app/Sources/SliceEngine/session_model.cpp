@@ -961,13 +961,22 @@ static json run_command(bs_session &s, const json &in)
     if (op == "extruder") {
         push_undo(s, ui("更换耗材"));
         const int slot = in.at("slot"); // 1-based
+        // Painted areas would keep their old colours and the choice would seem to have no effect.
+        bool cleared = false;
+        auto clear_colours = [&cleared](ModelVolume &volume) {
+            if (volume.mmu_segmentation_facets.empty()) return;
+            volume.mmu_segmentation_facets.reset();
+            cleared = true;
+        };
         for (const json &value : in.at("targets")) {
             const uint64_t id = value.get<uint64_t>();
             if (ModelObject *object = find_object(s, id)) {
                 object->config.set("extruder", slot);
-                for (ModelVolume *volume : object->volumes) volume->config.erase("extruder");
-            } else if (ModelVolume *volume = find_volume(s, id)) volume->config.set("extruder", slot);
+                for (ModelVolume *volume : object->volumes) { volume->config.erase("extruder"); clear_colours(*volume); }
+            } else if (ModelVolume *volume = find_volume(s, id)) { volume->config.set("extruder", slot); clear_colours(*volume); }
         }
+        if (cleared) s.selectors.clear();
+        out["cleared"] = cleared;
         touch(s);
         return out;
     }
@@ -1110,6 +1119,37 @@ static bool copy_mesh(const indexed_triangle_set &its, bs_indexed_mesh *out)
     return true;
 }
 
+/// Finds the facet under a ray and hands it to `apply`; shared by the brush and the bucket.
+template<class Apply> static uint64_t paint_hit(bs_session *session, const double *origin3, const double *direction3, Apply apply)
+{
+    if (!session || session->paint_layer < 0) return 0;
+    bs_ray_hit hit;
+    if (!bs_session_raycast(session, origin3, direction3, &hit)) return 0;
+    std::lock_guard<std::recursive_mutex> lock(library().mutex);
+    try {
+        ModelVolume *volume = find_volume(*session, hit.volume_id);
+        const ModelInstance *instance = find_instance(*session, hit.instance_id);
+        if (!volume || !instance) return 0;
+        const Transform3d world   = instance->get_matrix() * volume->get_matrix();
+        const Transform3d inverse = world.inverse();
+        const Vec3f point  = (inverse * Vec3d(hit.point[0], hit.point[1], hit.point[2])).cast<float>();
+        const Vec3f camera = (inverse * Vec3d(origin3[0], origin3[1], origin3[2])).cast<float>();
+        Transform3d rotation = world;
+        rotation.translation() = Vec3d::Zero();
+
+        std::unique_ptr<TriangleSelector> &selector = session->selectors[hit.volume_id];
+        if (!selector) {
+            selector = std::make_unique<TriangleSelector>(volume->mesh(), 0.6f);
+            const FacetsAnnotation &stored = facets_of(*volume, session->paint_layer);
+            if (!stored.empty()) selector->deserialize(stored.get_data(), false);
+        }
+        apply(*selector, volume->mesh().its, hit.facet, point, camera, rotation);
+        return hit.volume_id;
+    } catch (const std::exception &) {
+        return 0;
+    }
+}
+
 extern "C" {
 
 bs_session *bs_session_create(void)
@@ -1245,34 +1285,22 @@ int32_t bs_session_raycast(bs_session *session, const double *origin3, const dou
 
 uint64_t bs_session_paint(bs_session *session, const double *origin3, const double *direction3, double radius_mm, int32_t state)
 {
-    if (!session || session->paint_layer < 0) return 0;
-    bs_ray_hit hit;
-    if (!bs_session_raycast(session, origin3, direction3, &hit)) return 0;
-    std::lock_guard<std::recursive_mutex> lock(library().mutex);
-    try {
-        ModelVolume *volume = find_volume(*session, hit.volume_id);
-        const ModelInstance *instance = find_instance(*session, hit.instance_id);
-        if (!volume || !instance) return 0;
-        const Transform3d world   = instance->get_matrix() * volume->get_matrix();
-        const Transform3d inverse = world.inverse();
-        const Vec3f point  = (inverse * Vec3d(hit.point[0], hit.point[1], hit.point[2])).cast<float>();
-        const Vec3f camera = (inverse * Vec3d(origin3[0], origin3[1], origin3[2])).cast<float>();
-        Transform3d rotation = world;
-        rotation.translation() = Vec3d::Zero();
-
-        std::unique_ptr<TriangleSelector> &selector = session->selectors[hit.volume_id];
-        if (!selector) {
-            selector = std::make_unique<TriangleSelector>(volume->mesh(), 0.6f);
-            const FacetsAnnotation &stored = facets_of(*volume, session->paint_layer);
-            if (!stored.empty()) selector->deserialize(stored.get_data(), false);
-        }
+    return paint_hit(session, origin3, direction3, [&](TriangleSelector &selector, const indexed_triangle_set &, int facet, const Vec3f &point, const Vec3f &camera, const Transform3d &rotation) {
         const TriangleSelector::ClippingPlane no_clipping;
-        selector->select_patch(hit.facet, std::make_unique<TriangleSelector::Sphere>(point, camera, float(std::max(0.1, radius_mm)), rotation, no_clipping),
-                               EnforcerBlockerType(state), rotation, true);
-        return hit.volume_id;
-    } catch (const std::exception &) {
-        return 0;
-    }
+        selector.select_patch(facet, std::make_unique<TriangleSelector::Sphere>(point, camera, float(std::max(0.1, radius_mm)), rotation, no_clipping),
+                              EnforcerBlockerType(state), rotation, true);
+    });
+}
+
+uint64_t bs_session_fill(bs_session *session, const double *origin3, const double *direction3, double angle_deg, int32_t state)
+{
+    return paint_hit(session, origin3, direction3, [&](TriangleSelector &selector, const indexed_triangle_set &its, int facet, const Vec3f &point, const Vec3f &, const Transform3d &) {
+        // Exactly on an edge the point would belong to no triangle; a hair inside it does.
+        const Vec3i triangle = its.indices[size_t(facet)];
+        const Vec3f middle   = (its.vertices[triangle(0)] + its.vertices[triangle(1)] + its.vertices[triangle(2)]) / 3.f;
+        selector.bucket_fill_select_triangles(point + (middle - point) * 1e-3f, facet, TriangleSelector::ClippingPlane(), float(std::clamp(angle_deg, 0., 90.)), true, true);
+        selector.seed_fill_apply_on_triangles(EnforcerBlockerType(state));
+    });
 }
 
 char *bs_archive_read(const char *archive_path, const char *entry, int64_t *out_size)

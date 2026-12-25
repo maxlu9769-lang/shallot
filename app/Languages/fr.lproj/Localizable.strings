@@ -205,7 +205,6 @@
 "点右上角的「切片」" = "Touchez « Trancher » en haut à droite";
 "拖动右侧的滑块" = "Faites glisser le curseur de droite";
 "可以打印了" = "Prêt à imprimer";
-"选中后会出现控制柄，底部的工具栏也会换成编辑工具。" = "Des poignées apparaissent et la barre du bas affiche les outils.";
 "按住模型就能在盘面上移动，拖动箭头可以抬高。" = "Maintenez le modèle pour le déplacer sur le plateau. Une flèche le soulève.";
 "一根手指拖空白处转动，两根手指平移和缩放。" = "Un doigt sur un endroit vide pour tourner, deux doigts pour déplacer et zoomer.";
 "左侧的参数先用默认值就行。" = "Les réglages à gauche conviennent tels quels.";
@@ -495,7 +494,6 @@
 "没有这个耗材槽" = "Cet emplacement de filament n’existe pas";
 "「%1%」有未保存的修改" = "« %1% » a des modifications non enregistrées";
 "找不到预设：%1%" = "Préréglage introuvable : %1%";
-"「%1%」与新打印机不兼容，修改会丢失" = "« %1% » n’est pas compatible avec la nouvelle imprimante, ses modifications seront perdues";
 "名称不能为空，也不能包含 <>[]:/\\|?*\"" = "Le nom ne peut pas être vide ni contenir <>[]:/\\|?*\"";
 "系统预设不能覆盖，请换个名称" = "Les préréglages système ne peuvent pas être remplacés. Choisissez un autre nom.";
 "已有同名预设" = "Un préréglage porte déjà ce nom";
@@ -542,3 +540,16 @@
 "「%1%」和「%2%」的走线互相碰撞" = "Les trajets de « %1% » et « %2% » se croisent";
 "内存不足，请关闭其他 App 或减小模型" = "Mémoire insuffisante. Fermez d’autres apps ou utilisez un modèle plus petit.";
 "请先切片" = "Tranchez d’abord";
+"工艺现在是「%@」。保留了 %lld 处修改，另外 %lld 处不适用于这台打印机" = "Le processus est maintenant « %@ ». Modifications conservées : %lld, inutilisables avec cette imprimante : %lld";
+"工艺现在是「%@」，保留了 %lld 处修改" = "Le processus est maintenant « %@ ». Modifications conservées : %lld";
+"工艺现在是「%@」" = "Le processus est maintenant « %@ »";
+"涂过的颜色已清除，可以撤销" = "Les couleurs peintes ont été effacées. Vous pouvez annuler.";
+"模型现在在「%@」上" = "Le modèle est maintenant sur « %@ »";
+"左下角的列表" = "Liste en bas à gauche";
+"所有对象和零件，可以改名、换耗材。" = "Tous les objets et pièces, à renommer ou à changer de filament.";
+"左下角的盘" = "Plateaux en bas à gauche";
+"添加盘，或切换到别的盘。" = "Ajoutez un plateau ou passez à un autre.";
+"选中后会出现控制柄，底部换成编辑工具。左下角的列表里有全部对象。" = "Des poignées apparaissent et la barre du bas affiche les outils. La liste en bas à gauche contient tous les objets.";
+"工具" = "Outil";
+"油漆桶" = "Pot de peinture";
+"填充到多陡的棱边为止" = "Remplir jusqu’aux arêtes de cet angle";

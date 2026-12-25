@@ -124,6 +124,11 @@ int32_t bs_session_raycast(bs_session *session, const double *origin3, const dou
 uint64_t bs_session_paint(bs_session *session, const double *origin3, const double *direction3,
                           double radius_mm, int32_t state);
 
+/* The same with a paint bucket: fills the area around the hit that has one colour and no
+ * edge sharper than angle_deg. */
+uint64_t bs_session_fill(bs_session *session, const double *origin3, const double *direction3,
+                         double angle_deg, int32_t state);
+
 /* ---- slicing ------------------------------------------------------------ */
 
 /* Slices one plate and writes its G-code. Blocks; call off the main thread. */

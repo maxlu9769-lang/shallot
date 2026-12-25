@@ -91,6 +91,13 @@ int main(int argc, char **argv)
             if (found) std::printf("ray hit object=%llu instance=%llu facet=%d point=%.3f,%.3f,%.3f normal=%.3f,%.3f,%.3f\n", (unsigned long long) hit.object_id, (unsigned long long) hit.instance_id, hit.facet,
                                    hit.point[0], hit.point[1], hit.point[2], hit.normal[0], hit.normal[1], hit.normal[2]);
             else std::printf("ray miss\n");
+        } else if (verb == "fill") { // fill:x,y,z,dx,dy,dz,angle,state,layer
+            double v[9]; std::sscanf(rest.c_str(), "%lf,%lf,%lf,%lf,%lf,%lf,%lf,%lf,%lf", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7, v + 8);
+            const uint64_t volume = bs_session_fill(session, v, v + 3, v[6], int(v[7]));
+            bs_indexed_mesh mesh{};
+            if (volume) bs_session_painted_mesh(session, volume, int(v[8]), int(v[7]), &mesh);
+            std::printf("fill volume=%llu filled triangles=%u\n", (unsigned long long) volume, mesh.index_count / 3);
+            bs_indexed_mesh_free(&mesh);
         } else if (verb == "paint") { // paint:x,y,z,dx,dy,dz,radius,state
             double v[8]; std::sscanf(rest.c_str(), "%lf,%lf,%lf,%lf,%lf,%lf,%lf,%lf", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7);
             const uint64_t volume = bs_session_paint(session, v, v + 3, v[6], int(v[7]));

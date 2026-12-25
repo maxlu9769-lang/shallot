@@ -197,8 +197,18 @@ private struct PaintControls: View {
     @Environment(SliceDocument.self) private var document
 
     var body: some View {
+        // Some languages need more room than there is; symbols say the same.
+        ViewThatFits(in: .horizontal) {
+            bar { brushes }
+            bar { brushes.labelStyle(.iconOnly) }
+        }
+        .padding(.horizontal, 72) // the plates and the object list are to the left of it
+        .onChange(of: document.paintLayer) { document.brushState = 1 }
+    }
+
+    private func bar(@ViewBuilder brushes: () -> some View) -> some View {
         @Bindable var document = document
-        HStack(spacing: 16) {
+        return HStack(spacing: 16) {
             Picker("绘制内容", selection: $document.paintLayer) {
                 Text("支撑").tag(PaintLayer.support)
                 Text("接缝").tag(PaintLayer.seam)
@@ -206,20 +216,30 @@ private struct PaintControls: View {
             }
             .pickerStyle(.segmented).fixedSize()
             Divider().frame(height: 26)
-            brushes
-            HStack(spacing: 8) {
+            brushes()
+            Picker("工具", selection: $document.fillsFaces) {
+                Label("画笔", systemImage: "paintbrush.pointed").tag(false)
+                Label("油漆桶", systemImage: "drop.fill").tag(true)
+            }
+            .pickerStyle(.segmented).labelStyle(.iconOnly).fixedSize()
+            if document.fillsFaces {
+                HStack(spacing: 8) {
+                    Image(systemName: "angle").foregroundStyle(.secondary)
+                    Slider(value: $document.fillAngle, in: 1...90, step: 1).frame(width: 130).accessibilityLabel("填充到多陡的棱边为止")
+                    Text(verbatim: "\(Int(document.fillAngle))°").monospacedDigit().font(.footnote).foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
+                }
+            } else { HStack(spacing: 8) {
                 Image(systemName: "circle.fill").font(.system(size: 7)).foregroundStyle(.secondary)
                 Slider(value: $document.brushRadius, in: 0.4...12).frame(width: 130)
                 Image(systemName: "circle.fill").font(.system(size: 17)).foregroundStyle(.secondary)
                 Text("\(NumberField.text(document.brushRadius, 1)) mm").monospacedDigit().font(.footnote).foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
-            }
+            } }
             Button("清除全部", systemImage: "trash") { document.run("paint.clear", ["layer": document.paintLayer.rawValue]) }
                 .labelStyle(.iconOnly).buttonStyle(.bordered).buttonBorderShape(.circle)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 7)
         .glassEffect(.regular, in: .capsule)
-        .onChange(of: document.paintLayer) { document.brushState = 1 }
     }
 
     @ViewBuilder private var brushes: some View {

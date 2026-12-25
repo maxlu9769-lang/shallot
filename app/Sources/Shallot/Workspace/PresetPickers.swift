@@ -7,6 +7,8 @@ struct PrinterPicker: View {
     var body: some View {
         NavigationStack {
             ScrollView { PrinterGrid().padding() }
+                // What a change does to the settings is said while this window covers the rest.
+                .overlay(alignment: .bottom) { NoticeBanner().padding(16) }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("选择打印机").navigationBarTitleDisplayMode(.inline)
             .toolbar {

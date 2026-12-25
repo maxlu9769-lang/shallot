@@ -416,6 +416,91 @@ static void use_default_bed_type()
     library().app->set("curr_bed_type", std::to_string(int(type)));
 }
 
+/// What the user changed in a process or filament preset, to be repeated on the preset
+/// that takes its place for another printer. Everything else comes from that preset.
+class CarriedEdits
+{
+public:
+    CarriedEdits(PresetCollection &presets, const std::set<std::string> &variant_keys, const char *variants_key, const PresetWithVendorProfile &next)
+        : m_presets(presets), m_variant_keys(variant_keys), m_variants_key(variants_key)
+    {
+        const Preset &edited = presets.get_edited_preset();
+        const Preset *base   = &presets.get_selected_preset();
+        // A preset of the user for the old printer cannot stay. Its official parent has
+        // the counterpart; what the user saved counts as changed, too.
+        if (!base->is_system && !is_compatible_with_printer(presets.get_edited_preset_with_vendor_profile(), next))
+            if (const Preset *official = presets.get_preset_base(*base)) base = official;
+        m_base_name = base->name;
+        m_base      = base->config;
+        m_edited    = edited.config;
+        static const std::set<std::string> identity{"compatible_printers", "compatible_printers_condition", "compatible_prints", "compatible_prints_condition",
+            "inherits", "print_settings_id", "filament_settings_id", "filament_ids", "setting_id", "name", "from", "version"};
+        for (const std::string &key : PresetCollection::dirty_options(&edited, base))
+            if (!identity.count(key) && key != m_variants_key) m_keys.push_back(key);
+    }
+
+    /// Leaves the plain official preset behind, by which the counterpart is found.
+    void strip()
+    {
+        m_presets.discard_current_changes();
+        if (m_presets.get_selected_preset().name != m_base_name) m_presets.select_preset_by_name(m_base_name, true, true);
+    }
+
+    void apply(bool same_nozzle)
+    {
+        DynamicPrintConfig &config = m_presets.get_edited_preset().config;
+        for (const std::string &key : m_keys) {
+            const ConfigOption *edited = m_edited.option(key);
+            ConfigOption       *target = config.option(key);
+            // Widths and heights belong to a nozzle size.
+            const bool fits = same_nozzle || (!boost::algorithm::ends_with(key, "line_width") && !boost::algorithm::ends_with(key, "layer_height") && key != "initial_layer_print_height");
+            if (edited && target && fits && (m_variant_keys.count(key) ? apply_variants(key, *edited, *target, config) : (target->set(edited), true))) ++carried;
+            else ++dropped;
+        }
+        m_presets.update_dirty();
+    }
+
+    int carried = 0, dropped = 0;
+
+private:
+    /// Such options hold one value per kind of extruder; as on the desktop only equal kinds match.
+    bool apply_variants(const std::string &key, const ConfigOption &edited, ConfigOption &target, const DynamicPrintConfig &config) const
+    {
+        const auto *from   = dynamic_cast<const ConfigOptionVectorBase *>(&edited);
+        const auto *before = dynamic_cast<const ConfigOptionVectorBase *>(m_base.option(key));
+        auto       *to     = dynamic_cast<ConfigOptionVectorBase *>(&target);
+        const auto *old_kinds = m_edited.option<ConfigOptionStrings>(m_variants_key), *new_kinds = config.option<ConfigOptionStrings>(m_variants_key);
+        if (!from || !to || !old_kinds || !new_kinds) return false;
+        const std::vector<std::string> now = from->vserialize(), was = before ? before->vserialize() : std::vector<std::string>();
+        bool done = false;
+        for (size_t t = 0; t < new_kinds->values.size() && t < to->size(); ++t)
+            for (size_t f = 0; f < old_kinds->values.size() && f < now.size(); ++f)
+                if (old_kinds->values[f] == new_kinds->values[t] && (f >= was.size() || now[f] != was[f])) {
+                    to->set_at(from, t, f);
+                    done = true;
+                    break;
+                }
+        return done;
+    }
+
+    PresetCollection            &m_presets;
+    const std::set<std::string> &m_variant_keys;
+    std::string                  m_variants_key, m_base_name;
+    DynamicPrintConfig           m_base, m_edited;
+    std::vector<std::string>     m_keys;
+};
+
+/// If the new printer has no process with this layer height, takes the closest one.
+static void select_closest_process(double height)
+{
+    PresetCollection &prints = library().presets->prints;
+    auto distance = [height](const Preset &preset) { return std::abs(preset.config.opt_float("layer_height") - height); };
+    const Preset *best = &prints.get_selected_preset();
+    for (const Preset &preset : prints)
+        if (preset.is_system && preset.is_compatible && distance(preset) < distance(*best) - 1e-4) best = &preset;
+    if (best != &prints.get_selected_preset()) prints.select_preset_by_name(std::string(best->name), true, true);
+}
+
 static void select_preset(bs_session &s, const json &in, json &out)
 {
     Library &lib = library();
@@ -450,31 +535,42 @@ static void select_preset(bs_session &s, const json &in, json &out)
         out = refused("dirty", ui("「%1%」有未保存的修改", {display_name(presets.get_edited_preset())}));
         return;
     }
-    if (type == "printer") {
-        const Preset *target = bundle.printers.find_preset(name, false);
-        const PresetWithVendorProfile next = bundle.printers.get_preset_with_vendor_profile(*target);
-        for (PresetCollection *dependent : {static_cast<PresetCollection *>(&bundle.prints), &bundle.filaments}) {
-            if (!dependent->current_is_dirty() || is_compatible_with_printer(dependent->get_edited_preset_with_vendor_profile(), next)) continue;
-            if (!force) {
-                out = refused("dirty", ui("「%1%」与新打印机不兼容，修改会丢失", {display_name(dependent->get_edited_preset())}));
-                return;
-            }
-            dependent->discard_current_changes();
-        }
+    if (type != "printer") {
+        presets.discard_current_changes();
+        presets.select_preset_by_name(name, true, true);
+        bundle.update_compatible(PresetSelectCompatibleType::Never, PresetSelectCompatibleType::Always);
+        return;
     }
-    const Bed bed_before = current_bed();
-    const std::string model_before = bundle.printers.get_edited_preset().config.opt_string("printer_model");
+
+    auto nozzle = [&bundle] { return bundle.printers.get_edited_preset().config.option<ConfigOptionFloatsNullable>("nozzle_diameter")->get_at(0); };
+    const PresetWithVendorProfile next = bundle.printers.get_preset_with_vendor_profile(*bundle.printers.find_preset(name, false));
+    CarriedEdits process(bundle.prints, print_options_with_variant, "print_extruder_variant", next);
+    CarriedEdits filament(bundle.filaments, filament_options_with_variant, "filament_extruder_variant", next);
+    process.strip();
+    const Bed         bed_before    = current_bed();
+    const std::string model_before  = bundle.printers.get_edited_preset().config.opt_string("printer_model");
+    const std::string alias_before  = display_name(bundle.prints.get_selected_preset());
+    const double      height_before = bundle.prints.get_selected_preset().config.opt_float("layer_height"), nozzle_before = nozzle();
+    const std::string filament_before = bundle.filaments.get_edited_preset().name;
+    filament.strip();
+    if (const std::string official = bundle.filaments.get_edited_preset().name; official != filament_before)
+        for (std::string &slot : bundle.filament_presets)
+            if (slot == filament_before) slot = official;
+
     presets.discard_current_changes();
     presets.select_preset_by_name(name, true, true);
-    if (type == "printer") {
-        move_to_new_bed(s, bed_before, current_bed());
-        if (model_before != bundle.printers.get_edited_preset().config.opt_string("printer_model")) use_default_bed_type();
-        bundle.nozzle_inventory.select_printer(bundle.printers);
-        bundle.update_compatible(PresetSelectCompatibleType::Always);
-        filaments_changed();
-    } else {
-        bundle.update_compatible(PresetSelectCompatibleType::Never, PresetSelectCompatibleType::Always);
-    }
+    move_to_new_bed(s, bed_before, current_bed());
+    if (model_before != bundle.printers.get_edited_preset().config.opt_string("printer_model")) use_default_bed_type();
+    bundle.nozzle_inventory.select_printer(bundle.printers);
+    bundle.update_compatible(PresetSelectCompatibleType::Always);
+    const bool same_nozzle = std::abs(nozzle() - nozzle_before) < 1e-4;
+    if (same_nozzle) select_closest_process(height_before);
+    process.apply(same_nozzle);
+    filament.apply(same_nozzle);
+    filaments_changed();
+    out["carried"]         = process.carried + filament.carried;
+    out["dropped"]         = process.dropped + filament.dropped;
+    out["process_changed"] = display_name(bundle.prints.get_selected_preset()) != alias_before;
 }
 
 static void save_preset(const json &in, json &out)

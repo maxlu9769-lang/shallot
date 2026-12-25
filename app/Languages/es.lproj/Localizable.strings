@@ -205,7 +205,6 @@
 "点右上角的「切片」" = "Toca “Laminar” arriba a la derecha";
 "拖动右侧的滑块" = "Arrastra el control de la derecha";
 "可以打印了" = "Listo para imprimir";
-"选中后会出现控制柄，底部的工具栏也会换成编辑工具。" = "Aparecen controles alrededor y la barra inferior muestra las herramientas.";
 "按住模型就能在盘面上移动，拖动箭头可以抬高。" = "Mantén el dedo en el modelo para moverlo por la placa. Una flecha lo eleva.";
 "一根手指拖空白处转动，两根手指平移和缩放。" = "Arrastra un punto vacío con un dedo. Usa dos dedos para mover y ampliar.";
 "左侧的参数先用默认值就行。" = "Los ajustes de la izquierda están bien así.";
@@ -495,7 +494,6 @@
 "没有这个耗材槽" = "Esa ranura de filamento no existe";
 "「%1%」有未保存的修改" = "“%1%” tiene cambios sin guardar";
 "找不到预设：%1%" = "No se encontró el perfil: %1%";
-"「%1%」与新打印机不兼容，修改会丢失" = "“%1%” no es compatible con la nueva impresora, sus cambios se perderán";
 "名称不能为空，也不能包含 <>[]:/\\|?*\"" = "El nombre no puede estar vacío ni contener <>[]:/\\|?*\"";
 "系统预设不能覆盖，请换个名称" = "Los perfiles del sistema no se pueden sobrescribir. Elige otro nombre.";
 "已有同名预设" = "Ya existe un perfil con este nombre";
@@ -542,3 +540,16 @@
 "「%1%」和「%2%」的走线互相碰撞" = "Los recorridos de “%1%” y “%2%” chocan";
 "内存不足，请关闭其他 App 或减小模型" = "No hay memoria suficiente. Cierra otras apps o usa un modelo más pequeño.";
 "请先切片" = "Lamina primero";
+"工艺现在是「%@」。保留了 %lld 处修改，另外 %lld 处不适用于这台打印机" = "El proceso es ahora “%@”. Cambios conservados: %lld, no válidos para esta impresora: %lld";
+"工艺现在是「%@」，保留了 %lld 处修改" = "El proceso es ahora “%@”. Cambios conservados: %lld";
+"工艺现在是「%@」" = "El proceso es ahora “%@”";
+"涂过的颜色已清除，可以撤销" = "Se han borrado los colores pintados. Puedes deshacerlo.";
+"模型现在在「%@」上" = "El modelo está ahora en “%@”";
+"左下角的列表" = "Lista abajo a la izquierda";
+"所有对象和零件，可以改名、换耗材。" = "Todos los objetos y piezas, para cambiar su nombre o filamento.";
+"左下角的盘" = "Placas abajo a la izquierda";
+"添加盘，或切换到别的盘。" = "Añade una placa o cambia a otra.";
+"选中后会出现控制柄，底部换成编辑工具。左下角的列表里有全部对象。" = "Aparecen controles y la barra inferior muestra las herramientas. La lista de abajo a la izquierda contiene todos los objetos.";
+"工具" = "Herramienta";
+"油漆桶" = "Bote de pintura";
+"填充到多陡的棱边为止" = "Rellenar hasta bordes con este ángulo";

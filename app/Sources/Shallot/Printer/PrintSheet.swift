@@ -26,9 +26,12 @@ struct PrintSheet: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { reader in
             Form {
                 if let slice { summary(slice) }
                 printerSection
+                // Up here, where it is seen without scrolling.
+                if job.stage != .idle { statusSection.id("status") }
                 if let slice, printer.isLive { filamentSection(slice) }
                 Section("选项") {
                     Toggle("延时摄影", isOn: $timelapse)
@@ -37,7 +40,9 @@ struct PrintSheet: View {
                     Toggle("振动补偿校准", isOn: $vibrationCali)
                 }
                 .disabled(job.isRunning)
-                if job.stage != .idle { statusSection }
+            }
+            .animation(.default, value: job.stage == .idle)
+            .onChange(of: job.stage) { withAnimation { reader.scrollTo("status", anchor: .center) } }
             }
             .navigationTitle("打印").navigationBarTitleDisplayMode(.inline)
             .toolbar {

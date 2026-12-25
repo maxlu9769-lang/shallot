@@ -116,7 +116,7 @@ struct TourCard: View {
 
     private func text(_ step: Tour.Step) -> LocalizedStringKey {
         switch step {
-        case .select: "选中后会出现控制柄，底部的工具栏也会换成编辑工具。"
+        case .select: "选中后会出现控制柄，底部换成编辑工具。左下角的列表里有全部对象。"
         case .move: "按住模型就能在盘面上移动，拖动箭头可以抬高。"
         case .look: "一根手指拖空白处转动，两根手指平移和缩放。"
         case .slice: "左侧的参数先用默认值就行。"

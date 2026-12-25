@@ -205,7 +205,6 @@
 "点右上角的「切片」" = "Tap “Slice” at the top right";
 "拖动右侧的滑块" = "Drag the slider on the right";
 "可以打印了" = "Ready to print";
-"选中后会出现控制柄，底部的工具栏也会换成编辑工具。" = "Handles appear around it, and the bar at the bottom shows the editing tools.";
 "按住模型就能在盘面上移动，拖动箭头可以抬高。" = "Hold the model to move it across the plate. Drag an arrow to lift it.";
 "一根手指拖空白处转动，两根手指平移和缩放。" = "Drag an empty spot with one finger. Use two fingers to move and zoom.";
 "左侧的参数先用默认值就行。" = "The settings on the left are fine as they are.";
@@ -495,7 +494,6 @@
 "没有这个耗材槽" = "There is no such filament slot";
 "「%1%」有未保存的修改" = "“%1%” has unsaved changes";
 "找不到预设：%1%" = "Preset not found: %1%";
-"「%1%」与新打印机不兼容，修改会丢失" = "“%1%” does not work with the new printer, its changes will be lost";
 "名称不能为空，也不能包含 <>[]:/\\|?*\"" = "The name must not be empty or contain <>[]:/\\|?*\"";
 "系统预设不能覆盖，请换个名称" = "System presets cannot be overwritten. Choose another name.";
 "已有同名预设" = "There is already a preset with this name";
@@ -542,3 +540,16 @@
 "「%1%」和「%2%」的走线互相碰撞" = "The paths of “%1%” and “%2%” collide";
 "内存不足，请关闭其他 App 或减小模型" = "Out of memory. Close other apps or use a smaller model.";
 "请先切片" = "Slice first";
+"工艺现在是「%@」。保留了 %lld 处修改，另外 %lld 处不适用于这台打印机" = "Process is now “%@”. Changes kept: %lld, not usable with this printer: %lld";
+"工艺现在是「%@」，保留了 %lld 处修改" = "Process is now “%@”. Changes kept: %lld";
+"工艺现在是「%@」" = "Process is now “%@”";
+"涂过的颜色已清除，可以撤销" = "Painted colors were removed. You can undo this.";
+"模型现在在「%@」上" = "The model is now on “%@”";
+"左下角的列表" = "List at the bottom left";
+"所有对象和零件，可以改名、换耗材。" = "All objects and parts. Rename them or change their filament.";
+"左下角的盘" = "Plates at the bottom left";
+"添加盘，或切换到别的盘。" = "Add a plate or switch to another one.";
+"选中后会出现控制柄，底部换成编辑工具。左下角的列表里有全部对象。" = "Handles appear, and the bar at the bottom shows the editing tools. The list at the bottom left has all objects.";
+"工具" = "Tool";
+"油漆桶" = "Paint Bucket";
+"填充到多陡的棱边为止" = "Fill up to edges this sharp";

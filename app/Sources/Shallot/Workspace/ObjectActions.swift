@@ -6,11 +6,26 @@ import UIKit
 struct ObjectAction: Identifiable {
     var title: String
     var symbol: String
+    /// Shown as a dot in this colour instead of the symbol.
+    var colour: String?
     var destructive = false
     var checked = false
     var children: [ObjectAction] = []
     var run: () -> Void = {}
     var id: String { title }
+
+    var image: UIImage? { colour.map(Self.dot) ?? UIImage(systemName: symbol) }
+
+    /// Menus tint symbols, so the colour has to come as a picture. The rim keeps white visible.
+    static func dot(_ hex: String) -> UIImage {
+        let size = CGSize(width: 22, height: 22)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            let circle = UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1))
+            UIColor(RGBA(hex: hex).color).setFill(); circle.fill()
+            UIColor.systemGray.setStroke(); circle.lineWidth = 1; circle.stroke()
+        }
+        .withRenderingMode(.alwaysOriginal)
+    }
 }
 
 @MainActor
@@ -37,8 +52,8 @@ enum ObjectActions {
         var assign: [ObjectAction] = []
         if document.state.presets.filaments.count > 1 {
             assign.append(ObjectAction(title: loc("耗材"), symbol: "circle.lefthalf.filled", children: document.state.presets.filaments.map { filament in
-                ObjectAction(title: "\(filament.slot + 1) · \(filament.label)", symbol: "circle.fill", checked: single && first.object.extruder == filament.slot + 1) {
-                    document.run("extruder", ["targets": selected.map(\.object.id), "slot": filament.slot + 1])
+                ObjectAction(title: "\(filament.slot + 1) · \(filament.label)", symbol: "circle.fill", colour: filament.colour, checked: single && first.object.extruder == filament.slot + 1) {
+                    document.setFilament(filament.slot + 1, for: selected.map(\.object.id))
                 }
             }))
         }
@@ -73,7 +88,7 @@ enum ObjectActions {
             if !action.children.isEmpty {
                 return UIMenu(title: action.title, image: UIImage(systemName: action.symbol), children: action.children.map(element))
             }
-            return UIAction(title: action.title, image: UIImage(systemName: action.symbol), attributes: action.destructive ? .destructive : [],
+            return UIAction(title: action.title, image: action.image, attributes: action.destructive ? .destructive : [],
                             state: action.checked ? .on : .off) { _ in action.run() }
         }
         return UIMenu(children: groups(document).map { UIMenu(options: .displayInline, children: $0.map(element)) })
@@ -103,9 +118,24 @@ private struct ObjectMenuItem: View {
         } else {
             Menu {
                 ForEach(action.children) { child in
-                    Button(action: child.run) { Label(child.title, systemImage: child.checked ? "checkmark" : child.symbol) }
+                    if let colour = child.colour { FilamentChoice(title: child.title, colour: colour, isOn: child.checked, choose: child.run) }
+                    else { Button(action: child.run) { Label(child.title, systemImage: child.checked ? "checkmark" : child.symbol) } }
                 }
             } label: { Label(action.title, systemImage: action.symbol) }
+        }
+    }
+}
+
+/// Menu entry with the filament's colour and a tick at the current one.
+struct FilamentChoice: View {
+    let title: String
+    let colour: String
+    let isOn: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { isOn }, set: { _ in choose() })) {
+            Label { Text(title) } icon: { Image(uiImage: ObjectAction.dot(colour)) }
         }
     }
 }

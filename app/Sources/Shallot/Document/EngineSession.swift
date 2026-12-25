@@ -196,6 +196,12 @@ final class EngineSession: @unchecked Sendable {
         return volume == 0 ? nil : volume
     }
 
+    func fill(_ ray: Ray, angle: Double, state: Int) -> UInt64? {
+        let origin = [ray.origin.x, ray.origin.y, ray.origin.z], direction = [ray.direction.x, ray.direction.y, ray.direction.z]
+        let volume = bs_session_fill(handle, origin, direction, angle, Int32(state))
+        return volume == 0 ? nil : volume
+    }
+
     // MARK: Slicing
 
     /// Returns false when the slice was cancelled.
