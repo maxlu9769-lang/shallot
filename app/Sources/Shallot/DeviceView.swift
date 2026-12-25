@@ -121,8 +121,7 @@ struct DeviceView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("AMS").font(.title3.weight(.semibold))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
-                    ForEach(snapshot.ams.indices, id: \.self) { index in
-                        let slot = snapshot.ams[index]
+                    ForEach(snapshot.ams, id: \.key) { slot in
                         Button { tray = slot } label: {
                             VStack(spacing: 8) {
                                 if slot.isEmpty { Circle().strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4])).frame(width: 40, height: 40) }

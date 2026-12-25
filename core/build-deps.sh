@@ -21,7 +21,9 @@ case "$TARGET" in
     CONFIGURE_HOST=(--host=aarch64-apple-darwin)
     # configure scripts want the compiler as one word. OpenSSL adds "-arch arm64",
     # which clang on Linux does not know; -target says the same.
+    # The C++ headers must be those of the SDK, see toolchain-ios.cmake.
     for pair in cc:clang cxx:clang++; do
+      headers=""; [ "$pair" = cxx:clang++ ] && headers="-nostdinc++ -isystem \"$IOS_SDK_ROOT/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk/usr/include/c++/v1\""
       cat > "$BIN/${pair%%:*}" <<W
 #!/usr/bin/env bash
 args=(); skip=0
@@ -29,7 +31,7 @@ for a in "\$@"; do
   [ \$skip = 1 ] && { skip=0; continue; }
   case "\$a" in -arch) skip=1 ;; *) args+=("\$a") ;; esac
 done
-exec ${pair##*:} -target arm64-apple-ios18.0-simulator -isysroot "$IOS_SDK_ROOT/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk" -fuse-ld=lld "\${args[@]}"
+exec ${pair##*:} -target arm64-apple-ios18.0-simulator -isysroot "$IOS_SDK_ROOT/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk" $headers -fuse-ld=lld "\${args[@]}"
 W
       chmod +x "$BIN/${pair%%:*}"
     done

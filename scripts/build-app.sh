@@ -54,4 +54,8 @@ BUILD_NUMBER="$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)" pyt
 cp "$ROOT"/app/Icon/{AppIcon,Icon-,Preview-}*.png "$APP/"
 cp "$ROOT/LICENSE" "$APP/LICENSE.txt"
 cp -R "$RESOURCES" "$APP/StudioResources"
+# A function newer than the oldest supported system would stop the app from starting there.
+if llvm-nm -u "$APP/Shallot" | grep -q __hash_memory; then
+  echo "error: built with the C++ headers of this computer instead of the SDK's" >&2; exit 1
+fi
 echo "built: $APP"

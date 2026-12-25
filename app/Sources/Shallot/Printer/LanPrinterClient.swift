@@ -15,6 +15,9 @@ struct AmsSlot: Codable, Equatable, Identifiable {
         guard (0..<26).contains(unit), let letter = UnicodeScalar(65 + unit) else { return "\(unit)-\(id + 1)" } // single-slot units have ids from 128
         return "\(Character(letter))\(id + 1)"
     }
+    /// Unique across all units, unlike `id`. Lists must use it instead of positions: the slots
+    /// disappear when the connection ends, and SwiftUI may still ask for one of them once more.
+    var key: String { "\(unit)-\(id)" }
     /// The printer also reports empty slots, without material and colour.
     var isEmpty: Bool { material.isEmpty && color.isEmpty }
     var remainingText: String { remaining < 0 ? "—" : "\(remaining)%" }
@@ -89,6 +92,7 @@ final class LanPrinterClient {
     private var state: ConnectionState = .idle
 
     private(set) var snapshot = PrinterSnapshot()
+    private var hasStatus = false
 
     var onState: ((ConnectionState) -> Void)?
     var onSnapshot: ((PrinterSnapshot) -> Void)?
@@ -464,13 +468,16 @@ final class LanPrinterClient {
             if let id = modules.compactMap({ $0["project_name"] as? String }).first(where: { PrinterModels.names[$0] != nil }) { snapshot.model = id }
             snapshot.online = true
             snapshot.updatedAt = Date()
-            onSnapshot?(snapshot)
+            if hasStatus { onSnapshot?(snapshot) }
         }
 
         guard let print = object["print"] as? [String: Any] else { return }
         snapshot.online = true
         snapshot.updatedAt = Date()
         snapshot.state = print["gcode_state"] as? String ?? snapshot.state
+        // Changes can arrive before the first complete report. Until then the last known
+        // state stays on the screen, instead of a printer without filaments.
+        if print["gcode_state"] != nil { hasStatus = true }
         if let error = print["print_error"] as? Int {
             snapshot.printError = error
         } else if let errorString = print["print_error"] as? String, let error = Int(errorString) {
@@ -530,7 +537,7 @@ final class LanPrinterClient {
             }
             if !slots.isEmpty { snapshot.ams = slots }
         }
-        onSnapshot?(snapshot)
+        if hasStatus { onSnapshot?(snapshot) }
     }
 
     private static func reason(_ error: NWError) -> String {

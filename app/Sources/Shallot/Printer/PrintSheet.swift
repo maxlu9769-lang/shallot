@@ -86,8 +86,8 @@ struct PrintSheet: View {
                 ForEach(slice.filaments) { filament in
                     Picker(selection: Binding(get: { choice[filament.slot] ?? -1 }, set: { choice[filament.slot] = $0 })) {
                         Text("未选择").tag(-1)
-                        ForEach(trays.indices, id: \.self) { index in
-                            Text(trays[index].isEmpty ? "\(trays[index].displayName) 空" : "\(trays[index].displayName) · \(trays[index].material)").tag(index)
+                        ForEach(Array(trays.enumerated()), id: \.element.key) { index, tray in
+                            Text(tray.isEmpty ? "\(tray.displayName) 空" : "\(tray.displayName) · \(tray.material)").tag(index)
                         }
                     } label: {
                         HStack {

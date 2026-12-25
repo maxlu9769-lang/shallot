@@ -26,7 +26,9 @@ set(CMAKE_INSTALL_NAME_TOOL llvm-install-name-tool)
 set(CMAKE_C_FLAGS_INIT "-target arm64-apple-ios18.0-simulator")
 set(CMAKE_ASM_FLAGS_INIT "-target arm64-apple-ios18.0-simulator")
 set(CMAKE_ASM_FLAGS "-target arm64-apple-ios18.0-simulator" CACHE STRING "" FORCE)
-set(CMAKE_CXX_FLAGS_INIT "-target arm64-apple-ios18.0-simulator")
+# Without this clang takes the C++ headers of the Linux system. They assume that every
+# function exists, and the app then fails to start on iPadOS versions without it.
+set(CMAKE_CXX_FLAGS_INIT "-target arm64-apple-ios18.0-simulator -nostdinc++ -isystem ${CMAKE_OSX_SYSROOT}/usr/include/c++/v1")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "-fuse-ld=lld")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "-fuse-ld=lld")

@@ -26,7 +26,7 @@ plist["UISupportedInterfaceOrientations~ipad"] = [
 
 plist["CFBundleDisplayName"] = "Shallot"
 plist["CFBundleName"] = "Shallot"
-plist["CFBundleShortVersionString"] = "0.1.1"
+plist["CFBundleShortVersionString"] = "0.1.2"
 plist["CFBundleVersion"] = os.environ.get("BUILD_NUMBER", "1")
 plist["NSHumanReadableCopyright"] = "Copyright 2026 lyu-gd and Shallot contributors. GNU AGPL v3. Based on Bambu Studio, PrusaSlicer and Slic3r."
 # Loose PNG files instead of an asset catalog: its compiler exists only on macOS.
