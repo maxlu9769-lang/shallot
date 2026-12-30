@@ -351,6 +351,12 @@ final class SliceDocument {
         if (reply["unplaced"] as? Int ?? 0) > 0 { say("这个盘放不下全部副本", .warning) }
     }
 
+    /// Makes one object of the selected models; "split" undoes it.
+    func combineSelection() {
+        guard selection.count > 1, let added = run("combine", ["ids": selection.sorted()])?["added"] as? [NSNumber] else { return }
+        selection = Set(added.map(\.uint64Value))
+    }
+
     func onSelection(_ op: String, _ extra: [String: Any] = [:]) {
         guard !selection.isEmpty else { return }
         run(op, extra.merging(["ids": Array(selection)]) { current, _ in current })

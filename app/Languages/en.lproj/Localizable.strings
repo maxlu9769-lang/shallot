@@ -562,3 +562,7 @@
 "清空" = "Clear";
 "日志只保存在这台 iPad 上，不会自动发送。访问码、序列号和打印机地址不会写进去，但可能有文件名，分享前可以先看一遍。" = "The log stays on this iPad and is never sent by itself. Access code, serial number and printer address are left out, but file names can appear. Have a look before you share it.";
 "为了避免碰撞，模型会从矮到高依次打印" = "To avoid collisions, the models are printed from the lowest to the tallest";
+"组合" = "Combine";
+"组合体" = "Assembly";
+"请先选择两个以上的模型" = "Select at least two models first";
+"带连接件的切开模型不能组合" = "Cut models with connectors cannot be combined";

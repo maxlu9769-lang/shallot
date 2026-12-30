@@ -562,3 +562,7 @@
 "清空" = "Leeren";
 "日志只保存在这台 iPad 上，不会自动发送。访问码、序列号和打印机地址不会写进去，但可能有文件名，分享前可以先看一遍。" = "Das Protokoll bleibt auf diesem iPad und wird nie von selbst gesendet. Zugangscode, Seriennummer und Druckeradresse fehlen darin, Dateinamen können aber vorkommen. Am besten vor dem Teilen durchsehen.";
 "为了避免碰撞，模型会从矮到高依次打印" = "Um Kollisionen zu vermeiden, werden die Modelle vom niedrigsten zum höchsten gedruckt";
+"组合" = "Zusammenbauen";
+"组合体" = "Zusammenbau";
+"请先选择两个以上的模型" = "Zuerst mindestens zwei Modelle auswählen";
+"带连接件的切开模型不能组合" = "Geschnittene Modelle mit Verbindern können nicht zusammengebaut werden";

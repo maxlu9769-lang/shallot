@@ -67,6 +67,8 @@ enum ObjectActions {
                 ObjectAction(title: loc("拆成多个对象"), symbol: "square.on.square") { document.run("split", ["id": first.object.id]) },
                 ObjectAction(title: loc("拆成多个零件"), symbol: "puzzlepiece") { document.run("split", ["id": first.object.id, "parts": true]) },
             ]))
+        } else {
+            assign.append(ObjectAction(title: loc("组合"), symbol: "rectangle.3.group") { document.combineSelection() })
         }
         assign.append(ObjectAction(title: first.instance.printable ? loc("不打印") : loc("打印"), symbol: first.instance.printable ? "eye.slash" : "eye") {
             document.onSelection("printable", ["value": !first.instance.printable])

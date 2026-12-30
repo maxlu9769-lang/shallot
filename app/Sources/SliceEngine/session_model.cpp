@@ -1007,6 +1007,70 @@ static json run_command(bs_session &s, const json &in)
         touch(s);
         return out;
     }
+    if (op == "combine") {
+        // After ObjectList::merge(true): one object whose parts stay where the models were.
+        const std::vector<ModelInstance *> items = selected_instances(s, in);
+        if (items.size() < 2) return refused(ui("请先选择两个以上的模型"));
+        for (const ModelInstance *instance : items)
+            if (instance->get_object()->is_cut()) return refused(ui("带连接件的切开模型不能组合"));
+        push_undo(s, ui("组合"));
+        ModelObject *whole = s.model.add_object();
+        whole->name = ui("组合体");
+        whole->add_instance();
+        std::set<uint64_t> used, parts;
+        for (const ModelInstance *instance : items) used.insert(instance->id().id);
+        // Copies of one model share their parts, but every part needs an id of its own.
+        for (const ModelObject *object : s.model.objects)
+            for (const ModelInstance *instance : object->instances)
+                if (!used.count(instance->id().id))
+                    for (const ModelVolume *volume : object->volumes) parts.insert(volume->id().id);
+        for (const ModelInstance *instance : items) {
+            const ModelObject *object = instance->get_object();
+            const Transform3d  place  = instance->get_matrix();
+            const size_t first = whole->volumes.size();
+            for (const ModelVolume *volume : object->volumes) {
+                ModelVolume *part = parts.insert(volume->id().id).second ? whole->add_volume(*volume) : whole->add_volume(*volume, TriangleMesh(volume->mesh()));
+                part->set_transformation(Geometry::Transformation(Transform3d(place * volume->get_matrix())));
+                part->config.assign_config(volume->config);
+                // Written down for every part, or it would take over the filament of the first model.
+                if (part->is_model_part() && !(part->config.has("extruder") && part->config.extruder() > 0))
+                    part->config.set("extruder", object->config.has("extruder") ? std::max(1, object->config.extruder()) : 1);
+                part->supported_facets.assign(volume->supported_facets);
+                part->seam_facets.assign(volume->seam_facets);
+                part->mmu_segmentation_facets.assign(volume->mmu_segmentation_facets);
+                part->fuzzy_skin_facets.assign(volume->fuzzy_skin_facets);
+            }
+            for (BrimPoint point : object->brim_points) {
+                if (point.volume_idx >= int(object->volumes.size())) continue;
+                if (point.volume_idx >= 0) { point.set_transform(object->volumes[size_t(point.volume_idx)]->get_matrix()); point.volume_idx += int(first); }
+                point.set_transform(place);
+                whole->brim_points.push_back(point);
+            }
+            // Where the models disagree, the first one decides.
+            for (const std::string &key : object->config.keys())
+                if (!whole->config.has(key)) whole->config.set_key_value(key, object->config.option(key)->clone());
+            for (const auto &range : object->layer_config_ranges) whole->layer_config_ranges.emplace(range);
+        }
+        whole->ensure_on_bed();
+        whole->center_around_origin();
+        whole->translate_instances(-whole->origin_translation);
+        whole->origin_translation = Vec3d::Zero();
+        const Transform3d back = whole->instances.front()->get_matrix().inverse();
+        for (BrimPoint &point : whole->brim_points) {
+            point.set_transform(back);
+            if (point.volume_idx >= 0) point.set_transform(whole->volumes[size_t(point.volume_idx)]->get_matrix().inverse());
+        }
+        whole->sort_volumes(true);
+        for (size_t i = s.model.objects.size(); i-- > 0;) {
+            ModelObject *object = s.model.objects[i];
+            for (size_t k = object->instances.size(); k-- > 0;)
+                if (used.count(object->instances[k]->id().id)) object->delete_instance(k);
+            if (object->instances.empty()) s.model.delete_object(i);
+        }
+        out["added"] = json::array({whole->instances.front()->id().id});
+        touch(s);
+        return out;
+    }
     if (op == "rename") {
         const std::string name = in.at("name");
         push_undo(s, ui("重命名"));

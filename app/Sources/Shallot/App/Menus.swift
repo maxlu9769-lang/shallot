@@ -57,6 +57,7 @@ struct AppMenus: Commands {
         CommandMenu("对象") {
             Group {
                 Button("复制一份", systemImage: "plus.square.on.square") { document.duplicateSelection() }.keyboardShortcut("d")
+                Button("组合", systemImage: "rectangle.3.group") { document.combineSelection() }.keyboardShortcut("g").disabled(document.selection.count < 2)
                 Button("放到盘中心", systemImage: "scope") { document.onSelection("center") }
                 Button("落到盘面", systemImage: "arrow.down.to.line") { document.onSelection("drop") }
                 Button("自动朝向", systemImage: "wand.and.sparkles") { document.onSelection("orient") }

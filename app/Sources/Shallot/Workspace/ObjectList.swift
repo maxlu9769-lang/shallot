@@ -42,6 +42,7 @@ struct ObjectList: View {
                 ForEach(entries) { entry in
                     if entry.object.volumes.count > 1 {
                         DisclosureGroup { ForEach(entry.object.volumes) { part($0, of: entry.object) } } label: { row(entry) }
+                            .listRowBackground(background(entry)) // the one inside the label does not reach the list
                     } else { row(entry) }
                 }
             } header: {
@@ -75,7 +76,7 @@ struct ObjectList: View {
             }
             .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
         }
-        .listRowBackground(isSelected ? AnyView(Rectangle().fill(.tint.opacity(0.18))) : AnyView(Rectangle().fill(.fill.quaternary)))
+        .listRowBackground(background(entry))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .contextMenu {
             Button("重命名", systemImage: "pencil") { name = entry.object.name; renaming = Named(id: entry.object.id, name: entry.object.name) }
@@ -84,6 +85,10 @@ struct ObjectList: View {
         .swipeActions {
             Button("删除", systemImage: "trash", role: .destructive) { document.selection = [entry.instance.id]; document.deleteSelection() }
         }
+    }
+
+    private func background(_ entry: Entry) -> some View {
+        Rectangle().fill(document.selection.contains(entry.instance.id) ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.fill.quaternary))
     }
 
     private func part(_ volume: VolumeInfo, of object: ObjectInfo) -> some View {
