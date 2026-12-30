@@ -55,7 +55,7 @@ final class SliceDocument {
     private(set) var isReady = false
     /// Non-nil while a file is loading.
     private(set) var loading: String?
-    var notice: Notice?
+    var notice: Notice? { didSet { if let notice, notice.kind != .info { DebugLog.note("notice", notice.text) } } }
     var question: UnsavedPresetQuestion?
 
     // MARK: Workspace
@@ -157,6 +157,7 @@ final class SliceDocument {
     func run(_ op: String, _ arguments: [String: Any] = [:]) -> [String: Any]? {
         guard let engine else { return nil }
         do {
+            DebugLog.note("edit", op)
             let reply = try engine.command(op, arguments)
             refresh()
             return reply
@@ -189,6 +190,8 @@ final class SliceDocument {
         if asProject { cancelSlice() }
         loading = loc("正在打开 \(url.lastPathComponent)")
         defer { loading = nil }
+        // Before the work: this is the line that matters if it never ends.
+        DebugLog.note("file", "opening .\(url.pathExtension), \(((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) / 1024) KB, as project: \(asProject)")
         do {
             let report = try await engine.open(url, asProject: asProject) { _, _ in }
             if asProject { selection = []; hiddenRoles = []; pathColour = .role; hasShownFilaments = false }
@@ -430,6 +433,7 @@ final class SliceDocument {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent("plate_\(plate + 1)_\(UUID().uuidString.prefix(6)).gcode")
         slicing = SliceProgress(plate: plate, percent: 0, text: loc("准备切片"))
+        DebugLog.note("slice", "plate \(plate + 1), \(state.plate.instances.count) models, \(state.presets.printer.model) \(state.presets.printer.nozzle)")
         updateThumbnails(only: plate)
         Task {
             do {
@@ -441,6 +445,7 @@ final class SliceDocument {
                 }
                 slicing = nil
                 refresh()
+                DebugLog.note("slice", finished ? "finished" : "cancelled")
                 guard finished, plate == state.currentPlate, let result = state.plate.validSlice else { return }
                 loadToolpath()
                 // Colours matter most the first time a plate uses several filaments;

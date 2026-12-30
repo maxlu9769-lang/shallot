@@ -99,17 +99,20 @@ struct PrintSheet: View {
                             Label {
                                 VStack(alignment: .leading) {
                                     Text(filament.type)
-                                    Text(String(format: "%.1f g", filament.grams)).font(.footnote).foregroundStyle(.secondary)
+                                    if let left = tray(for: filament)?.grams { Text("需要 \(Self.grams(filament.grams)) g，约剩 \(left) g").font(.footnote).foregroundStyle(.secondary) }
+                                    else { Text("\(Self.grams(filament.grams)) g").font(.footnote).foregroundStyle(.secondary) }
                                 }
                             } icon: { FilamentSwatch(colour: filament.colour, number: filament.slot + 1) }
                             Spacer()
-                            if let index = choice[filament.slot], trays.indices.contains(index), !trays[index].isEmpty {
-                                FilamentSwatch(colour: trays[index].color, size: 20)
+                            if let tray = tray(for: filament), !tray.isEmpty {
+                                FilamentSwatch(colour: tray.color, size: 20)
                             }
                         }
                     }
-                    if let index = choice[filament.slot], trays.indices.contains(index), let warning = warning(filament, trays[index]) {
-                        Label(warning, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange)
+                    if let tray = tray(for: filament) {
+                        ForEach([warning(filament, tray), shortage(tray, slice)].compactMap(\.self), id: \.self) {
+                            Label($0, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange)
+                        }
                     }
                 }
             }
@@ -150,6 +153,21 @@ struct PrintSheet: View {
                 simd_distance(RGBA(hex: trays[a].color).value, wanted) < simd_distance(RGBA(hex: trays[b].color).value, wanted)
             }
         }
+    }
+
+    private static func grams(_ value: Double) -> String { String(format: "%.1f", value) }
+
+    private func tray(for filament: SliceInfo.Filament) -> AmsSlot? {
+        choice[filament.slot].flatMap { trays.indices.contains($0) ? trays[$0] : nil }
+    }
+
+    /// Whether a spool will run out. Several filaments of the project can share it.
+    private func shortage(_ tray: AmsSlot, _ slice: SliceInfo) -> String? {
+        guard let left = tray.grams else { return nil }
+        let needed = slice.filaments.filter { self.tray(for: $0)?.key == tray.key }.reduce(0) { $0 + $1.grams }
+        // The printer's number is an estimate; upstream allows the same 5 %.
+        guard Double(left) < needed * 0.95 else { return nil }
+        return loc("耗材可能不够：共需要 \(Self.grams(needed)) g，\(tray.displayName) 大约只剩 \(left) g")
     }
 
     private func warning(_ filament: SliceInfo.Filament, _ tray: AmsSlot) -> String? {

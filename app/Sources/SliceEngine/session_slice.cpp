@@ -223,7 +223,15 @@ static int32_t slice_plate(bs_session &s, int plate, const std::string &gcode_pa
 
         std::vector<StringObjectException> warnings;
         const StringObjectException problem = print.validate(&warnings);
-        if (!problem.string.empty()) { error = describe(problem); return BS_FAILED; }
+        if (problem.type == STRING_EXCEPT_OBJECT_COLLISION_IN_SEQ_PRINT) {
+            // A tall model may only be in the way because it comes first.
+            const std::string first = describe(problem);
+            sort_low_to_high(*model);
+            print.apply(*model, config);
+            warnings.clear();
+            if (!print.validate(&warnings).string.empty()) { error = first; return BS_FAILED; }
+            output->warnings.push_back(ui("为了避免碰撞，模型会从矮到高依次打印"));
+        } else if (!problem.string.empty()) { error = describe(problem); return BS_FAILED; }
         for (const StringObjectException &warning : warnings)
             if (!warning.string.empty()) output->warnings.push_back(describe(warning));
         if (s.cancel) return BS_CANCELLED;

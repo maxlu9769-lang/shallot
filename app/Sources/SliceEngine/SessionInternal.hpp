@@ -140,6 +140,7 @@ void          push_undo(bs_session &s, const std::string &label);
 void          touch(bs_session &s);
 void          move_to_new_bed(bs_session &s, const Bed &before, const Bed &after);
 void          fit_filaments_to_model(bs_session &s);
+void          sort_low_to_high(Slic3r::Model &model);
 std::string   plate_fingerprint(const bs_session &s, int plate, const Bed &bed);
 json          session_state(bs_session &s);
 

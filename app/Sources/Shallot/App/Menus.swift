@@ -96,6 +96,7 @@ struct HelpButtons: View {
         Button("用示例模型试一遍", systemImage: "cube") { app.startTour() }.disabled(!app.document.isReady)
         Button("欢迎页", systemImage: "sparkles") { app.showsWelcome = true }
         Divider()
+        Button("诊断日志", systemImage: "doc.text.magnifyingglass") { app.showsLog = true }
         Link(destination: Brand.issues) { Label("报告问题", systemImage: "exclamationmark.bubble") }
     }
 }

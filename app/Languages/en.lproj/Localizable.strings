@@ -553,3 +553,12 @@
 "工具" = "Tool";
 "油漆桶" = "Paint Bucket";
 "填充到多陡的棱边为止" = "Fill up to edges this sharp";
+"需要 %@ g，约剩 %lld g" = "Needs %@ g, about %lld g left";
+"耗材可能不够：共需要 %@ g，%@ 大约只剩 %lld g" = "May run out: %1$@ g needed, about %3$lld g left in %2$@";
+"约 %lld g" = "About %lld g";
+"诊断日志" = "Diagnostic Log";
+"还没有记录" = "Nothing recorded yet";
+"最新的在最上面" = "Latest first";
+"清空" = "Clear";
+"日志只保存在这台 iPad 上，不会自动发送。访问码、序列号和打印机地址不会写进去，但可能有文件名，分享前可以先看一遍。" = "The log stays on this iPad and is never sent by itself. Access code, serial number and printer address are left out, but file names can appear. Have a look before you share it.";
+"为了避免碰撞，模型会从矮到高依次打印" = "To avoid collisions, the models are printed from the lowest to the tallest";

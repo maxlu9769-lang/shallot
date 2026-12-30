@@ -45,6 +45,7 @@ final class ViewportUIView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     private var meshes: [String: MTLMesh] = [:]
     private var painted: [String: MTLMesh?] = [:]
     private var pathBuffer: (String, PathBuffer)?
+    private var outlineMeshes: [UInt64: (points: [Double], line: MTLMesh, area: MTLMesh)] = [:]
 
     private var animation: (from: OrbitCamera, to: OrbitCamera, start: CFTimeInterval)?
     private var framedPlate = -1
@@ -116,7 +117,7 @@ final class ViewportUIView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
             return box.z > box.x && box.w > box.y ? box : nil
         }
         if document.mode == .preview { next.path = pathContent(state) }
-        else { addModels(state, plate: state.currentPlate, to: &next) }
+        else { addModels(state, plate: state.currentPlate, to: &next); addClearance(state.plate, state, to: &next) }
         scene = next
         if shownMode != document.mode { shownMode = document.mode; takeFocus() }
 
@@ -168,6 +169,54 @@ final class ViewportUIView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
             meshes = meshes.filter { used.contains($0.key) }
             painted = painted.filter { usedPaint.contains($0.key) }
         }
+    }
+
+    /// Printing one by one: the room each model needs, red where something is in the way.
+    private func addClearance(_ plate: PlateInfo, _ state: DocumentState, to scene: inout SceneContent) {
+        guard let clearance = plate.clearance else { outlineMeshes = [:]; return }
+        let toPlate = simd_double4x4.translation(-plate.offset)
+        var moves: [UInt64: simd_double4x4] = [:]
+        let places = clearance.outlines.compactMap { outline -> (id: UInt64, corners: [SIMD2<Double>], height: Double)? in
+            guard let instance = state.instance(outline.id)?.instance else { return nil }
+            let move = document.liveTransforms[outline.id].map { $0 * instance.transform.inverse } ?? matrix_identity_double4x4
+            moves[outline.id] = move
+            return (outline.id, outline.corners.map { let p = move.apply(SIMD3($0.x, $0.y, 0)); return SIMD2(p.x, p.y) }, instance.bounds.max.z)
+        }
+        let conflicts = clearance.conflicts(places)
+        for outline in clearance.outlines {
+            guard let meshes = outlineMeshes(outline), let move = moves[outline.id] else { continue }
+            let conflict = conflicts[outline.id]
+            let red = SIMD4<Float>(0.92, 0.22, 0.20, 1)
+            // Turning a model out of the plane must not tilt its outline.
+            var flat = toPlate * move
+            flat[0].z = 0; flat[1].z = 0; flat[3].z = 0
+            let matrix = simd_float4x4(flat)
+            if conflict != nil { scene.ghosts.append(SceneItem(mesh: meshes.area, model: matrix, color: red * 0.22, flat: true)) }
+            scene.ghosts.append(SceneItem(mesh: meshes.line, model: matrix, color: conflict == nil ? SIMD4(0.55, 0.55, 0.60, 1) * 0.8 : red, flat: true))
+            if let limit = conflict?.limit {
+                flat[3].z = limit
+                let raised = simd_float4x4(flat)
+                scene.ghosts.append(SceneItem(mesh: meshes.area, model: raised, color: red * 0.30, flat: true))
+                scene.ghosts.append(SceneItem(mesh: meshes.line, model: raised, color: red, flat: true))
+            }
+        }
+        outlineMeshes = outlineMeshes.filter { moves[$0.key] != nil }
+    }
+
+    private func outlineMeshes(_ outline: Clearance.Outline) -> (line: MTLMesh, area: MTLMesh)? {
+        if let cached = outlineMeshes[outline.id], cached.points == outline.points { return (cached.line, cached.area) }
+        let corners = outline.corners.map { SIMD2<Float>(Float($0.x), Float($0.y)) }
+        guard let renderer, corners.count > 2 else { return nil }
+        let middle = corners.reduce(.zero, +) / Float(corners.count), height: Float = 0.06, width: Float = 0.7
+        let inner = corners.map { corner in let way = corner - middle; return middle + way * max(0, 1 - width / max(simd_length(way), 0.001)) }
+        let points = (corners + inner).flatMap { [$0.x, $0.y, height] }
+        let count = UInt32(corners.count)
+        let line = (0..<count).flatMap { i -> [UInt32] in let next = (i + 1) % count; return [i, next, count + i, next, count + next, count + i] }
+        let area = (1..<count - 1).flatMap { i -> [UInt32] in [0, i, i + 1] }
+        func mesh(_ indices: [UInt32]) -> MTLMesh? { points.withUnsafeBytes { p in indices.withUnsafeBytes { renderer.makeMesh(vertices: p, indices: $0) } } }
+        guard let lineMesh = mesh(line), let areaMesh = mesh(area) else { return nil }
+        outlineMeshes[outline.id] = (outline.points, lineMesh, areaMesh)
+        return (lineMesh, areaMesh)
     }
 
     /// Nothing may vanish while it is moved: a selected object stays visible wherever it is,

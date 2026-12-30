@@ -3,7 +3,8 @@
 
   tests/fake-printer.py [port]        address 127.0.0.1, any serial number, access code 12345678
 
-CODE sets another access code, MODEL another printer ("N1" is an A1 mini).
+CODE sets another access code, MODEL another printer ("N1" is an A1 mini), REMAIN the
+percentage left on the first spool of 1000 g.
 
 Speaks just enough of the LAN protocol (MQTT 3.1.1 over TLS): login, status, model and
 pings. It prints one line per event. Start a print and it only says so.
@@ -14,7 +15,7 @@ CODE = os.environ.get("CODE", "12345678")
 STATUS = {"print": {"command": "push_status", "gcode_state": "IDLE", "nozzle_temper": 25.0, "nozzle_target_temper": 0.0, "bed_temper": 24.0,
                     "bed_target_temper": 0.0, "nozzle_diameter": "0.4", "spd_lvl": 2, "cooling_fan_speed": "0",
                     "lights_report": [{"node": "chamber_light", "mode": "on"}],
-                    "ams": {"ams": [{"id": "0", "tray": [{"id": "0", "tray_type": "PLA", "tray_color": "FFFFFFFF", "remain": 80},
+                    "ams": {"ams": [{"id": "0", "tray": [{"id": "0", "tray_type": "PLA", "tray_color": "FFFFFFFF", "tray_weight": "1000", "remain": int(os.environ.get("REMAIN", "80"))},
                                                           {"id": "1", "tray_type": "PETG", "tray_color": "2850E0FF", "remain": 40}, {"id": "2"}, {"id": "3"}]}]}}}
 VERSION = {"info": {"command": "get_version", "module": [{"name": "ota", "project_name": os.environ.get("MODEL", "C12")}]}}
 

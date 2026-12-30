@@ -553,3 +553,12 @@
 "工具" = "Werkzeug";
 "油漆桶" = "Farbeimer";
 "填充到多陡的棱边为止" = "Füllen bis zu Kanten mit diesem Winkel";
+"需要 %@ g，约剩 %lld g" = "Braucht %@ g, noch etwa %lld g";
+"耗材可能不够：共需要 %@ g，%@ 大约只剩 %lld g" = "Reicht vielleicht nicht: %@ g nötig, in %@ noch etwa %lld g";
+"约 %lld g" = "Etwa %lld g";
+"诊断日志" = "Diagnoseprotokoll";
+"还没有记录" = "Noch keine Einträge";
+"最新的在最上面" = "Neueste zuerst";
+"清空" = "Leeren";
+"日志只保存在这台 iPad 上，不会自动发送。访问码、序列号和打印机地址不会写进去，但可能有文件名，分享前可以先看一遍。" = "Das Protokoll bleibt auf diesem iPad und wird nie von selbst gesendet. Zugangscode, Seriennummer und Druckeradresse fehlen darin, Dateinamen können aber vorkommen. Am besten vor dem Teilen durchsehen.";
+"为了避免碰撞，模型会从矮到高依次打印" = "Um Kollisionen zu vermeiden, werden die Modelle vom niedrigsten zum höchsten gedruckt";

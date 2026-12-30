@@ -9,6 +9,7 @@
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/ModelArrange.hpp"
 #include "libslic3r/Orient.hpp"
+#include "libslic3r/Print.hpp"
 #include "libslic3r/Utils.hpp"
 #include "miniz.h"
 
@@ -375,6 +376,66 @@ static json slice_json(const SliceOutput &slice, bool valid)
             {"warnings", slice.warnings}, {"filaments", filaments}, {"roles", roles}};
 }
 
+/// Printed one by one, models are made in the order of the list, and only the last one may be
+/// taller than the gantry allows. The desktop program sorts its list after arranging; going from
+/// low to high is the order that works whenever any does.
+void sort_low_to_high(Model &model)
+{
+    std::map<const ModelObject *, double> heights;
+    for (const ModelObject *object : model.objects) {
+        double top = 0;
+        for (size_t i = 0; i < object->instances.size(); ++i) top = std::max(top, object->instance_convex_hull_bounding_box(i).max.z());
+        heights[object] = top;
+    }
+    std::stable_sort(model.objects.begin(), model.objects.end(), [&](const ModelObject *a, const ModelObject *b) { return heights[a] + EPSILON < heights[b]; });
+}
+
+/// Cheaper than putting together the whole configuration.
+static bool prints_by_object(const bs_session &s, int plate)
+{
+    const DynamicPrintConfig &own = s.plates[size_t(plate)].config;
+    const auto *option = own.option<ConfigOptionEnum<PrintSequence>>("print_sequence");
+    if (!option || option->value == PrintSequence::ByDefault)
+        option = library().presets->prints.get_edited_preset().config.option<ConfigOptionEnum<PrintSequence>>("print_sequence");
+    return option && option->value == PrintSequence::ByObject;
+}
+
+/// How far the print head reaches when models are printed one by one: the outline each model
+/// needs for itself, and the heights the gantry passes at. The numbers are those of
+/// Print::sequential_print_clearance_valid(), which has the last word when slicing.
+static json clearance_json(bs_session &s, int plate, const Bed &bed)
+{
+    if (!prints_by_object(s, plate)) return nullptr;
+    const DynamicPrintConfig config = slicing_config(s, plate);
+    std::vector<std::pair<ModelObject *, size_t>> here;
+    bool   all_short = true;
+    double nozzle_height = config.opt_float("nozzle_height");
+    for (ModelObject *object : s.model.objects)
+        for (size_t i = 0; i < object->instances.size(); ++i) {
+            if (!object->printable || !object->instances[i]->printable || placement_of(s, *object, i, bed).plate != plate) continue;
+            here.emplace_back(object, i);
+            all_short = all_short && object->instance_convex_hull_bounding_box(i).size().z() < nozzle_height;
+        }
+    if (here.size() < 2) return nullptr;
+
+    double margin = all_short ? 0.5 * MAX_OUTER_NOZZLE_RADIUS - 0.1 : 0.5 * config.opt_float("extruder_clearance_max_radius") - 0.1;
+    std::vector<unsigned int> filaments;
+    for (size_t i = 0; i < library().presets->filament_presets.size(); ++i) filaments.push_back(unsigned(i));
+    const double skirt = get_real_skirt_dist(config, filaments);
+    margin = std::max(margin + 0.5 * skirt, skirt);
+
+    json outlines = json::array();
+    for (auto [object, index] : here) {
+        const Polygons grown = offset(object->instances[index]->convex_hull_2d(), float(scaled(margin)), jtRound, scaled(0.1));
+        if (grown.empty()) continue;
+        json points = json::array();
+        for (const Point &p : grown.front().points) { points.push_back(unscale<double>(p.x())); points.push_back(unscale<double>(p.y())); }
+        outlines.push_back({{"id", object->instances[index]->id().id}, {"points", std::move(points)}});
+    }
+    return {{"outlines", std::move(outlines)}, {"margin", margin}, {"rod_margin", 0.5 * config.opt_float("extruder_clearance_dist_to_rod")},
+            {"rod", config.opt_float("extruder_clearance_height_to_rod")}, {"lid", config.opt_float("extruder_clearance_height_to_lid")}};
+}
+
 json session_state(bs_session &s)
 {
     const Bed bed = current_bed();
@@ -458,6 +519,7 @@ json session_state(bs_session &s)
         for (const std::string &key : plate.config.keys()) own[key] = plate.config.option(key)->serialize();
         item["overrides"] = std::move(own);
         if (plate.slice) item["slice"] = slice_json(*plate.slice, plate.slice->fingerprint == plate_fingerprint(s, i, bed));
+        item["clearance"] = clearance_json(s, i, bed);
         plates.push_back(std::move(item));
     }
     out["plates"] = std::move(plates);
@@ -508,7 +570,7 @@ static int arrange(bs_session &s, const std::vector<ModelInstance *> &moving, in
     params.printable_height = float(bed.height);
     params.allow_rotations  = rotate;
     params.min_obj_distance = scaled(gap);
-    params.is_seq_print     = config.opt_enum<PrintSequence>("print_sequence") == PrintSequence::ByObject;
+    params.is_seq_print     = prints_by_object(s, plate);
     params.clearance_height_to_rod = float(config.opt_float("extruder_clearance_height_to_rod"));
     params.clearance_height_to_lid = float(config.opt_float("extruder_clearance_height_to_lid"));
     params.cleareance_radius       = float(config.opt_float("extruder_clearance_max_radius"));
@@ -568,6 +630,7 @@ static int arrange(bs_session &s, const std::vector<ModelInstance *> &moving, in
         instance->apply_arrange_result(item.translation.cast<double>() + Vec2d(scaled<double>(origin.x()), scaled<double>(origin.y())), item.rotation);
         instance->get_object()->invalidate_bounding_box();
     }
+    if (params.is_seq_print) sort_low_to_high(s.model);
     return unplaced;
 }
 

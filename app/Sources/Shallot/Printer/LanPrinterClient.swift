@@ -8,6 +8,8 @@ struct AmsSlot: Codable, Equatable, Identifiable {
     var material: String
     var color: String
     var remaining: Int
+    /// What is left on the spool, if the printer can tell: only for spools with a tag.
+    var grams: Int?
     var active: Bool
 
     /// As on the printer's screen: A1...A4 on the first unit, B1...B4 on the second.
@@ -20,7 +22,19 @@ struct AmsSlot: Codable, Equatable, Identifiable {
     var key: String { "\(unit)-\(id)" }
     /// The printer also reports empty slots, without material and colour.
     var isEmpty: Bool { material.isEmpty && color.isEmpty }
-    var remainingText: String { remaining < 0 ? "—" : "\(remaining)%" }
+    var remainingText: String {
+        if let grams { return loc("约 \(grams) g") }
+        return remaining < 0 ? "—" : "\(remaining)%"
+    }
+
+    /// Like `DevAmsTray::get_filament_remain_weight`: the printer's own number, or else a share
+    /// of the full spool. Nothing or zero means that it does not know.
+    static func grams(_ tray: [String: Any]) -> Int? {
+        if let exact = tray["remain_g"] as? Int, exact >= 0 { return exact > 0 ? exact : nil }
+        guard let full = (tray["tray_weight"] as? String).flatMap(Int.init), let percent = tray["remain"] as? Int else { return nil }
+        let left = full * percent / 100
+        return left > 0 ? left : nil
+    }
     var materialText: String { isEmpty ? loc("空槽") : material }
     var trayLabel: String {
         loc("AMS \(unit + 1) · 槽 \(id + 1)")
@@ -93,6 +107,8 @@ final class LanPrinterClient {
 
     private(set) var snapshot = PrinterSnapshot()
     private var hasStatus = false
+    /// The setting "estimate remaining capacity".
+    private var measuresFilament = true
 
     var onState: ((ConnectionState) -> Void)?
     var onSnapshot: ((PrinterSnapshot) -> Void)?
@@ -208,7 +224,7 @@ final class LanPrinterClient {
     /// tray to the nozzle, `load=false` retracts (`target/slot = 255`).
     func amsChangeFilament(load: Bool, amsId: Int, slotId: Int,
                            oldTemp: Int = 220, newTemp: Int = 220) {
-        let tray = amsId * 4 + slotId
+        let tray = amsId < 16 ? amsId * 4 + slotId : 0 // single-slot units go by their id
         var body: [String: Any] = [
             "sequence_id": "\(Int(Date().timeIntervalSince1970))",
             "command": "ams_change_filament",
@@ -518,6 +534,11 @@ final class LanPrinterClient {
             snapshot.layerTotal = total
         }
 
+        // Without this setting of the printer the numbers are old ones.
+        if let flags = print["home_flag"] as? Int { measuresFilament = flags >> 7 & 1 == 1 }
+        if let flag = (print["ams"] as? [String: Any])?["calibrate_remain_flag"] as? Bool { measuresFilament = flag }
+        if let flags = (print["cfg"] as? String).flatMap({ UInt64($0, radix: 16) }) { measuresFilament = flags >> 17 & 1 == 1 }
+
         if let amsRoot = print["ams"] as? [String: Any],
            let units = amsRoot["ams"] as? [[String: Any]] {
             var slots: [AmsSlot] = []
@@ -531,7 +552,8 @@ final class LanPrinterClient {
                         id: Int(trayId) ?? 0,
                         material: tray["tray_type"] as? String ?? "",
                         color: tray["tray_color"] as? String ?? "",
-                        remaining: Int(tray["remain"] as? Int ?? -1),
+                        remaining: measuresFilament ? tray["remain"] as? Int ?? -1 : -1,
+                        grams: measuresFilament ? AmsSlot.grams(tray) : nil,
                         active: (tray["tray_id"] as? Int ?? -1) >= 0))
                 }
             }

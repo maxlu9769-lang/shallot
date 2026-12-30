@@ -28,6 +28,7 @@ final class AppModel {
 
     let tour = Tour()
     var showsControls = false
+    var showsLog = false
     var showsWelcome = !UserDefaults.standard.bool(forKey: "welcome.seen") {
         didSet { if !showsWelcome { UserDefaults.standard.set(true, forKey: "welcome.seen") } }
     }
@@ -52,6 +53,8 @@ final class AppModel {
     }
 
     func start() async {
+        DebugLog.shared.start()
+        DebugLog.shared.hide(printer.profile)
         library.reload()
         makerWorld.onModel = { [weak self] url in self?.importFiles([url], asProject: true) }
         printer.connectIfConfigured()

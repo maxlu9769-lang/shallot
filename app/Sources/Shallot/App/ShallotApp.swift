@@ -15,8 +15,8 @@ struct ShallotApp: App {
                 .task { await app.start() }
                 .onOpenURL { app.open($0) }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .background { app.printer.appLeft(); Task { await app.autosave() } }
-                    if phase == .active { app.library.reload(); app.printer.appReturned() }
+                    if phase == .background { DebugLog.shared.isInFront(false); app.printer.appLeft(); Task { await app.autosave() } }
+                    if phase == .active { DebugLog.shared.isInFront(true); app.library.reload(); app.printer.appReturned() }
                 }
         }
         .commands { AppMenus(app: app) }
@@ -38,6 +38,7 @@ struct RootView: View {
         .sheet(isPresented: $app.showsAbout) { AboutView() }
         .sheet(isPresented: $app.showsAppearance) { AppearanceView() }
         .sheet(isPresented: $app.showsControls) { ControlsView() }
+        .sheet(isPresented: $app.showsLog) { LogView() }
         .sheet(isPresented: $app.showsWelcome) { WelcomeView() }
         .alert("另存为", isPresented: $app.isNaming) {
             TextField("项目名称", text: $app.newName)

@@ -196,6 +196,7 @@ final class PrinterStore {
         client.onState = { [weak self, weak client] state in
             Task { @MainActor in
                 guard let self, self.client === client else { return }
+                if self.link != state { DebugLog.note("printer", "\(state)") }
                 self.link = state
                 self.linkChanged()
             }
@@ -203,6 +204,7 @@ final class PrinterStore {
         client.onSnapshot = { [weak self, weak client] snapshot in
             Task { @MainActor in
                 guard let self, self.client === client else { return }
+                self.noteChanges(from: self.snapshot, to: snapshot)
                 self.snapshot = snapshot
             }
         }
@@ -211,6 +213,13 @@ final class PrinterStore {
         }
         self.client = client
         client.start()
+    }
+
+    private func noteChanges(from old: PrinterSnapshot, to new: PrinterSnapshot) {
+        if old.state != new.state { DebugLog.note("printer", "state \(new.state)") }
+        if old.printError != new.printError { DebugLog.note("printer", "error " + String(format: "0x%08X", new.printError)) }
+        if old.model != new.model || old.nozzle != new.nozzle { DebugLog.note("printer", "model \(new.model), nozzle \(new.nozzle)") }
+        if old.ams.count != new.ams.count { DebugLog.note("printer", "\(new.ams.count) AMS slots") }
     }
 
     private func linkChanged() {
@@ -269,6 +278,7 @@ final class PrinterStore {
         for path in [\PrinterProfile.host, \.serial, \.accessCode] { profile[keyPath: path] = profile[keyPath: path].trimmingCharacters(in: .whitespacesAndNewlines) }
         if profile.serial != self.profile.serial { Secrets.delete(self.profile.serial) }
         self.profile = profile
+        DebugLog.shared.hide(profile)
         profile.save()
         connect()
     }

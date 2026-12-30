@@ -4,7 +4,12 @@ import Observation
 
 /// Choices of the "send" sheet, in the printer's terms.
 struct PrintOptions: Equatable {
-    struct Tray: Equatable { var ams: Int; var slot: Int }
+    struct Tray: Equatable {
+        var ams: Int
+        var slot: Int
+        /// Position across all units. Units with a single slot have ids from 128, which already count slots.
+        var index: Int { ams < 128 ? ams * 4 + slot : ams + slot }
+    }
 
     var timelapse = true
     var bedLeveling = true
@@ -18,7 +23,7 @@ struct PrintOptions: Equatable {
     /// 0-based.
     var plateIndex = 0
 
-    var amsMapping: [Int] { trays.map { $0.map { $0.ams * 4 + $0.slot } ?? -1 } }
+    var amsMapping: [Int] { trays.map { $0.map { $0.index } ?? -1 } }
     var amsMapping2: [(ams: Int, slot: Int)] { trays.map { $0.map { ($0.ams, $0.slot) } ?? (255, 255) } }
 }
 
@@ -28,7 +33,7 @@ struct PrintOptions: Equatable {
 final class PrintJob {
     enum Stage: Equatable { case idle, packing, uploading, starting, done, failed(String) }
 
-    private(set) var stage = Stage.idle
+    private(set) var stage = Stage.idle { didSet { if stage != oldValue { DebugLog.note("print", "\(stage)") } } }
     private(set) var progress = 0.0
 
     var isRunning: Bool { stage == .packing || stage == .uploading || stage == .starting }

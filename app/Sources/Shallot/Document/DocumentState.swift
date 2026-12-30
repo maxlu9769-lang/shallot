@@ -45,12 +45,83 @@ struct PlateInfo: Decodable, Equatable, Identifiable {
     /// Something sticks out of the printable area.
     var blocked = false
     var slice: SliceInfo?
+    /// Only while the models are printed one by one.
+    var clearance: Clearance?
 
     var id: Int { index }
     var title: String { name.isEmpty ? loc("盘 \(index + 1)") : name }
     var offset: SIMD3<Double> { SIMD3(origin[0], origin[1], 0) }
     /// A slice that still matches the models and settings.
     var validSlice: SliceInfo? { slice?.valid == true ? slice : nil }
+}
+
+/// The room the print head needs around each model when they are printed one after the other.
+struct Clearance: Decodable, Equatable {
+    struct Outline: Decodable, Equatable {
+        var id: UInt64
+        /// x, y, x, y ... in world coordinates; always convex.
+        var points: [Double]
+        var corners: [SIMD2<Double>] { stride(from: 0, to: points.count - 1, by: 2).map { SIMD2(points[$0], points[$0 + 1]) } }
+    }
+    /// What is wrong with one model.
+    struct Conflict: Equatable {
+        var tooClose = false
+        /// The height it may have at most, if it is taller.
+        var limit: Double?
+    }
+
+    var outlines: [Outline]
+    var margin: Double
+    var rodMargin: Double
+    var rod: Double
+    var lid: Double
+
+    private enum CodingKeys: String, CodingKey { case outlines, margin, rod, lid; case rodMargin = "rod_margin" }
+
+    /// `places` are in printing order: the outline as it is now and the height of each model.
+    func conflicts(_ places: [(id: UInt64, corners: [SIMD2<Double>], height: Double)]) -> [UInt64: Conflict] {
+        var result: [UInt64: Conflict] = [:]
+        for (i, a) in places.enumerated() {
+            for b in places[(i + 1)...] where Self.overlap(a.corners, b.corners) {
+                result[a.id, default: Conflict()].tooClose = true
+                result[b.id, default: Conflict()].tooClose = true
+            }
+        }
+        // The slicer falls back to the order from low to high, see `slice_plate`.
+        var limits = tooTall(places)
+        if !limits.isEmpty { limits = tooTall(places.enumerated().sorted { ($0.element.height, $0.offset) < ($1.element.height, $1.offset) }.map(\.element)) }
+        for (id, limit) in limits { result[id, default: Conflict()].limit = limit }
+        return result
+    }
+
+    /// While a later model is made, the gantry passes above the earlier ones: its rods where
+    /// both share a stretch of Y, the lid elsewhere.
+    private func tooTall(_ places: [(id: UInt64, corners: [SIMD2<Double>], height: Double)]) -> [UInt64: Double] {
+        let bands = places.map { place in
+            let y = place.corners.map(\.y)
+            return ((y.min() ?? 0) - rodMargin + margin, (y.max() ?? 0) + rodMargin - margin)
+        }
+        var limits: [UInt64: Double] = [:]
+        for i in places.indices.dropLast() {
+            let shares = bands[(i + 1)...].contains { min(bands[i].1, $0.1) > max(bands[i].0, $0.0) }
+            let limit = shares ? rod : lid
+            if places[i].height > limit { limits[places[i].id] = limit }
+        }
+        return limits
+    }
+
+    /// Two convex shapes are apart if there is a line between them, along one of their edges.
+    private static func overlap(_ a: [SIMD2<Double>], _ b: [SIMD2<Double>]) -> Bool {
+        guard a.count > 2, b.count > 2 else { return false }
+        for shape in [a, b] {
+            for i in shape.indices {
+                let edge = shape[(i + 1) % shape.count] - shape[i], normal = SIMD2(-edge.y, edge.x)
+                let first = a.map { simd_dot($0, normal) }, second = b.map { simd_dot($0, normal) }
+                if first.max()! <= second.min()! || second.max()! <= first.min()! { return false }
+            }
+        }
+        return true
+    }
 }
 
 struct SliceInfo: Decodable, Equatable {
