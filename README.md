@@ -13,7 +13,7 @@ Shallot 把 [Bambu Studio](https://github.com/bambulab/BambuStudio) 的开源切
 
 ## 功能
 
-- **导入** STL、OBJ、3MF，也能从「文件」App 或 MakerWorld 打开
+- **导入** STL、OBJ、3MF，也能从「文件」App 或 MakerWorld 打开；所选模型可以导出为 STL
 - **编辑**：移动、旋转、缩放、放平、镜像、复制、组合与拆分、自动摆放、多盘、撤销；逐件打印时显示每个模型的避让范围
 - **绘制**：手动支撑、接缝、多色，画笔或油漆桶
 - **参数**：Bambu Studio 的全部官方预设和工艺、耗材、打印机参数，可按对象单独设置

@@ -63,6 +63,9 @@ struct AppMenus: Commands {
                 Button("自动朝向", systemImage: "wand.and.sparkles") { document.onSelection("orient") }
                 Button("恢复原始大小", systemImage: "arrow.counterclockwise") { document.resetScale() }
                 Divider()
+                Button("导出为 STL…", systemImage: "square.and.arrow.up") { document.exportSelectionAsSTL() }
+                Button("每个模型导出一个 STL…", systemImage: "doc.on.doc") { document.exportSelectionAsSTL(separately: true) }.disabled(document.selection.count < 2)
+                Divider()
                 Button("删除", systemImage: "trash", role: .destructive) { document.deleteSelection() }
             }
             .disabled(!hasSelection)

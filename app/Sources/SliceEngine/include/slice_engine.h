@@ -186,6 +186,11 @@ int32_t bs_session_save(bs_session *session, const char *path, char **out_error)
 int32_t bs_session_export_print(bs_session *session, int32_t plate_index, const char *path,
                                 char **out_error);
 
+/* Writes the given instances into one binary STL (mm). `to_origin` moves the result to 0,0,0;
+ * otherwise the models keep their place. With BS_OK `out_note` may hold a warning. */
+int32_t bs_session_export_stl(bs_session *session, const uint64_t *instance_ids, int32_t count, int32_t to_origin,
+                              const char *path, char **out_note);
+
 /* Reads one entry of a zip/3mf archive. `out_size` receives the byte count;
  * the buffer is NUL terminated and released with bs_string_free(). */
 char *bs_archive_read(const char *archive_path, const char *entry, int64_t *out_size);

@@ -3,6 +3,9 @@
 
 #if BAMBU_HAVE_LIBSLIC3R
 
+#include "libslic3r/CSGMesh/ModelToCSGMesh.hpp"
+#include "libslic3r/CSGMesh/PerformCSGMeshBooleans.hpp"
+#include "libslic3r/Format/STL.hpp"
 #include "libslic3r/Utils.hpp"
 
 #include <boost/filesystem.hpp>
@@ -315,6 +318,55 @@ static int32_t slice_plate(bs_session &s, int plate, const std::string &gcode_pa
     return BS_OK;
 }
 
+/// The object as it gets printed: all parts, less the negative ones. After Plater::combine_mesh_fff.
+static TriangleMesh object_mesh(const ModelObject &object, bool &complete)
+{
+    TriangleMesh mesh;
+    const auto &volumes = object.volumes;
+    if (std::any_of(volumes.begin(), volumes.end(), [](const ModelVolume *v) { return v->is_negative_volume(); })) {
+        try {
+            std::vector<csg::CSGPart> parts;
+            csg::model_to_csgmesh(object.const_volumes(), Transform3d::Identity(), std::back_inserter(parts), csg::mpartsPositive | csg::mpartsNegative);
+            mesh = MeshBoolean::mcut::mcut_to_triangle_mesh(*csg::perform_csgmesh_booleans_mcut(Range{parts.begin(), parts.end()}));
+        } catch (...) { mesh = TriangleMesh(); }
+        if (!mesh.empty()) return mesh;
+        complete = false;
+    }
+    for (const ModelVolume *volume : volumes) {
+        if (!volume->is_model_part()) continue;
+        TriangleMesh part(volume->mesh());
+        part.transform(volume->get_matrix(), true);
+        mesh.merge(part);
+    }
+    return mesh;
+}
+
+static int32_t write_stl(bs_session &s, const std::set<uint64_t> &ids, bool to_origin, const std::string &path, std::string &note)
+{
+    TriangleMesh all;
+    bool complete = true;
+    {
+        std::lock_guard<std::recursive_mutex> lock(library().mutex);
+        for (const ModelObject *object : s.model.objects) {
+            std::vector<const ModelInstance *> wanted;
+            for (const ModelInstance *instance : object->instances)
+                if (ids.count(instance->id().id)) wanted.push_back(instance);
+            if (wanted.empty()) continue;
+            const TriangleMesh mesh = object_mesh(*object, complete);
+            for (const ModelInstance *instance : wanted) {
+                TriangleMesh placed(mesh);
+                placed.transform(instance->get_matrix(), true); // true: mirrored models stay right side out
+                all.merge(placed);
+            }
+        }
+    }
+    if (all.empty()) { note = ui("没有可以导出的模型"); return BS_FAILED; }
+    if (to_origin) all.align_to_origin();
+    if (!store_stl(path.c_str(), &all, true)) { note = ui("写入文件失败"); return BS_FAILED; }
+    if (!complete) note = ui("负零件没能从模型里减去，导出的是完整的模型");
+    return BS_OK;
+}
+
 static int32_t write_3mf(bs_session &s, const std::string &path, int print_plate, std::string &error)
 {
     std::lock_guard<std::recursive_mutex> lock(library().mutex);
@@ -484,6 +536,17 @@ int32_t bs_session_export_print(bs_session *session, int32_t plate_index, const 
     std::string error;
     const int32_t code = write_3mf(*session, path, plate_index, error);
     if (!error.empty()) set_error(out_error, error);
+    return code;
+}
+
+int32_t bs_session_export_stl(bs_session *session, const uint64_t *instance_ids, int32_t count, int32_t to_origin, const char *path, char **out_note)
+{
+    if (!session || !path || !instance_ids || count < 1) return BS_ERR_INVALID_ARG;
+    std::string note;
+    int32_t code = BS_FAILED;
+    try { code = write_stl(*session, std::set<uint64_t>(instance_ids, instance_ids + count), to_origin != 0, path, note); }
+    catch (const std::exception &e) { note = e.what(); }
+    if (!note.empty()) set_error(out_note, note);
     return code;
 }
 

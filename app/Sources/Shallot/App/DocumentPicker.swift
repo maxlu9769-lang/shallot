@@ -23,11 +23,13 @@ final class DocumentPickerCoordinator: NSObject, UIDocumentPickerDelegate {
     }
 
     /// Lets the user choose a folder in the Files app and puts a copy there.
-    func export(_ url: URL) {
+    func export(_ url: URL) { export([url]) }
+
+    func export(_ urls: [URL]) {
         guard let top = Self.topViewController() else { return }
         onPick = nil
         onCancel = nil
-        top.present(UIDocumentPickerViewController(forExporting: [url], asCopy: true), animated: true)
+        top.present(UIDocumentPickerViewController(forExporting: urls, asCopy: true), animated: true)
     }
 
     static func topViewController() -> UIViewController? {

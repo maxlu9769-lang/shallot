@@ -74,6 +74,12 @@ enum ObjectActions {
             document.onSelection("printable", ["value": !first.instance.printable])
         })
         groups.append(assign)
+        groups.append([single
+            ? ObjectAction(title: loc("导出为 STL…"), symbol: "square.and.arrow.up") { document.exportSelectionAsSTL() }
+            : ObjectAction(title: loc("导出为 STL"), symbol: "square.and.arrow.up", children: [
+                ObjectAction(title: loc("合成一个文件…"), symbol: "doc") { document.exportSelectionAsSTL() },
+                ObjectAction(title: loc("每个模型一个文件…"), symbol: "doc.on.doc") { document.exportSelectionAsSTL(separately: true) },
+            ])])
         groups.append([ObjectAction(title: loc("删除"), symbol: "trash", destructive: true) { document.deleteSelection() }])
         return groups
     }

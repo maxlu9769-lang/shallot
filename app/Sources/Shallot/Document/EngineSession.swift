@@ -158,6 +158,17 @@ final class EngineSession: @unchecked Sendable {
         try await write { bs_session_export_print(self.handle, Int32(plate), url.path, $0) }
     }
 
+    /// Returns a warning for the user, if there is one.
+    func exportSTL(_ instances: [UInt64], toOrigin: Bool, to url: URL) async throws -> String? {
+        try await Task.detached(priority: .userInitiated) { [self] in
+            var note: UnsafeMutablePointer<CChar>?
+            let code = bs_session_export_stl(handle, instances, Int32(instances.count), toOrigin ? 1 : 0, url.path, &note)
+            let text = take(note)
+            guard code == BS_OK else { throw EngineError(message: text ?? loc("写入文件失败")) }
+            return text
+        }.value
+    }
+
     private func write(_ body: @escaping @Sendable (UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) -> Int32) async throws {
         try await Task.detached(priority: .userInitiated) {
             var error: UnsafeMutablePointer<CChar>?

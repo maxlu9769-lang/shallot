@@ -235,6 +235,42 @@ final class SliceDocument {
         try await engine.exportPrint(plate: plate, to: url)
     }
 
+    /// Writes the selected models as STL files and lets the user choose where to put them.
+    /// One model goes to the origin, several keep their places, as in Bambu Studio.
+    func exportSelectionAsSTL(separately: Bool = false) {
+        let models = selectedInstances
+        guard let engine, !models.isEmpty else { return }
+        func name(_ title: String) -> String {
+            let ending = (title as NSString).pathExtension.lowercased()
+            return ProjectLibrary.fileName(["stl", "obj", "3mf"].contains(ending) ? (title as NSString).deletingPathExtension : title)
+        }
+        var files: [(name: String, ids: [UInt64])] = []
+        if separately || models.count == 1 {
+            var taken: Set<String> = []
+            for model in models {
+                let base = name(model.object.name)
+                var free = base, number = 2
+                while !taken.insert(free.lowercased()).inserted { free = "\(base) (\(number))"; number += 1 }
+                files.append((free, [model.instance.id]))
+            }
+        } else { files = [(name(state.title), models.map(\.instance.id))] }
+        Task {
+            do {
+                // A folder of its own each time, so that the files can have their plain names.
+                let folder = FileManager.default.temporaryDirectory.appendingPathComponent("stl-\(UUID().uuidString)")
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                var urls: [URL] = [], note: String?
+                for file in files {
+                    let url = folder.appendingPathComponent(file.name + ".stl")
+                    if let text = try await engine.exportSTL(file.ids, toOrigin: models.count == 1, to: url) { note = text }
+                    urls.append(url)
+                }
+                if let note { say(verbatim: note, .warning) }
+                DocumentPickerCoordinator.shared.export(urls)
+            } catch { report(error) }
+        }
+    }
+
     private func updateThumbnails(only plate: Int? = nil) {
         guard let engine, let thumbnailRenderer else { return }
         for index in state.plates.indices where plate == nil || plate == index {

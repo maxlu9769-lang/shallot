@@ -84,6 +84,13 @@ int main(int argc, char **argv)
             code = bs_session_export_print(session, std::atoi(rest.c_str()), rest.substr(split + 1).c_str(), &error);
             std::printf("export rc=%d %.2fs %s\n", code, now() - start, take(error).c_str());
             failures += code != BS_OK;
+        } else if (verb == "stl") { // stl:origin,id,id...:path
+            const size_t split = rest.find(':');
+            std::vector<uint64_t> ids;
+            for (size_t at = rest.find(','); at < split; at = rest.find(',', at + 1)) ids.push_back(std::strtoull(rest.c_str() + at + 1, nullptr, 10));
+            code = bs_session_export_stl(session, ids.data(), int32_t(ids.size()), std::atoi(rest.c_str()), rest.substr(split + 1).c_str(), &error);
+            std::printf("stl rc=%d %.2fs %s\n", code, now() - start, take(error).c_str());
+            failures += code != BS_OK;
         } else if (verb == "ray") {
             double v[6]; std::sscanf(rest.c_str(), "%lf,%lf,%lf,%lf,%lf,%lf", v, v + 1, v + 2, v + 3, v + 4, v + 5);
             bs_ray_hit hit;
